@@ -24,6 +24,11 @@ namespace RedHoodSurvivor
         private GameObject _endPanel;
         private UnityEngine.UI.Image _fadeOverlay;
         private UnityEngine.UI.Image _flashOverlay;
+        private UnityEngine.UI.Image _statusVignette;
+        private UnityEngine.UI.Image _edgeFlashVignette;
+        private UnityEngine.UI.Image _vfxToggleBg;
+        private TextMeshProUGUI _vfxToggleLabel;
+        private Coroutine _edgeFlashRoutine;
 
         private TextMeshProUGUI _titlePrompt;
         private TextMeshProUGUI _goalTimerText;
@@ -119,6 +124,10 @@ namespace RedHoodSurvivor
             {
                 LiveServicesBootstrap.Instance.ProgressChanged += RefreshHubUI;
             }
+            if (FeelAndVfxManager.Instance != null)
+            {
+                FeelAndVfxManager.Instance.ReducedVfxChanged += RefreshVfxToggleUI;
+            }
 
             var player = FindAnyObjectByType<RedHoodController>();
             if (player != null)
@@ -129,6 +138,7 @@ namespace RedHoodSurvivor
             RefreshVisibility(loop != null ? loop.State : RunState.Title);
             RefreshHubUI();
             RefreshHudRerollBadge();
+            RefreshVfxToggleUI(FeelAndVfxManager.Instance != null && FeelAndVfxManager.Instance.ReducedVfx);
             Canvas.ForceUpdateCanvases();
         }
 
@@ -150,6 +160,10 @@ namespace RedHoodSurvivor
             if (LiveServicesBootstrap.Instance != null)
             {
                 LiveServicesBootstrap.Instance.ProgressChanged -= RefreshHubUI;
+            }
+            if (FeelAndVfxManager.Instance != null)
+            {
+                FeelAndVfxManager.Instance.ReducedVfxChanged -= RefreshVfxToggleUI;
             }
 
             if (Instance == this)
@@ -199,6 +213,7 @@ namespace RedHoodSurvivor
             {
                 UpdateHudTimer(loop);
                 UpdateBuildSummary();
+                UpdateStatusVignette(loop);
             }
             else if (loop.State == RunState.LevelUp && Keyboard.current != null)
             {
@@ -380,10 +395,15 @@ namespace RedHoodSurvivor
             if (state == RunState.Hub)
             {
                 RefreshHubUI();
+                ClearStatusVignette();
             }
             else if (state == RunState.LevelUp)
             {
                 PopulateLevelUpCards();
+            }
+            else if (state == RunState.Paused)
+            {
+                RefreshVfxToggleUI(FeelAndVfxManager.Instance != null && FeelAndVfxManager.Instance.ReducedVfx);
             }
             else if (state == RunState.Playing)
             {
@@ -393,7 +413,81 @@ namespace RedHoodSurvivor
             }
             else if (state == RunState.Won || state == RunState.Lost)
             {
+                ClearStatusVignette();
                 ShowEndScreen(state == RunState.Won);
+            }
+        }
+
+        public void TriggerDamageVignette()
+        {
+            TriggerEdgeFlash(Palette.AccentDanger, 0.56f, 0.28f);
+        }
+
+        public void TriggerEdgeFlash(Color color, float peakAlpha, float duration)
+        {
+            if (_edgeFlashVignette == null) return;
+            if (_edgeFlashRoutine != null) StopCoroutine(_edgeFlashRoutine);
+            _edgeFlashRoutine = StartCoroutine(EdgeFlashSequence(color, peakAlpha, duration));
+        }
+
+        IEnumerator EdgeFlashSequence(Color color, float peakAlpha, float duration)
+        {
+            yield return Ease.Tween(duration, t =>
+            {
+                if (_edgeFlashVignette == null) return;
+                Color c = color;
+                c.a = Mathf.Lerp(peakAlpha, 0f, t);
+                _edgeFlashVignette.color = c;
+            }, Ease.OutCubic, true);
+        }
+
+        void UpdateStatusVignette(GameLoop loop)
+        {
+            if (_statusVignette == null) return;
+            bool lowHp = _targetHpFill > 0f && _targetHpFill <= 0.30f;
+            if (loop.IsAwakened)
+            {
+                float pulse = 0.16f + 0.12f * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 7.5f));
+                Color c = Color.Lerp(Palette.RedHoodPrimary, Palette.AccentAura, 0.45f);
+                c.a = pulse;
+                _statusVignette.color = c;
+            }
+            else if (lowHp)
+            {
+                float pulse = 0.16f + 0.20f * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 5.2f));
+                Color c = Palette.AccentDanger;
+                c.a = pulse;
+                _statusVignette.color = c;
+            }
+            else
+            {
+                ClearStatusVignette();
+            }
+        }
+
+        void ClearStatusVignette()
+        {
+            if (_statusVignette == null) return;
+            Color c = _statusVignette.color;
+            if (c.a > 0.001f)
+            {
+                c.a = 0f;
+                _statusVignette.color = c;
+            }
+        }
+
+        void RefreshVfxToggleUI(bool reduced)
+        {
+            if (_vfxToggleLabel != null)
+            {
+                _vfxToggleLabel.text = reduced ? "控えめ（視認性重視）" : "標準（迫力重視）";
+            }
+            if (_vfxToggleBg != null)
+            {
+                Color tint = reduced ? Palette.AccentHeal : Palette.AccentMikiri;
+                Color bg = Color.Lerp(Palette.UiPanelLight, tint, 0.34f);
+                bg.a = 0.98f;
+                _vfxToggleBg.color = bg;
             }
         }
 
@@ -882,18 +976,33 @@ namespace RedHoodSurvivor
 
             CreateUiButton("ChestContinueBtn", chestBox.transform, "続ける (SPACE / クリック)", new Vector2(0.22f, 0.06f), new Vector2(0.78f, 0.20f), Palette.RedHoodPrimary, CloseChestModal);
 
-            // 4. Pause Panel (with Music & SFX sliders)
+            // 4. Pause Panel (with Music & SFX sliders + VFX Density toggle)
             _pausePanel = CreatePanel("PausePanel", transform, Vector2.zero, Vector2.one, new Color(Palette.Shadow.r, Palette.Shadow.g, Palette.Shadow.b, 0.74f), false, true);
-            var pauseBox = CreatePanel("PauseBox", _pausePanel.transform, new Vector2(0.31f, 0.16f), new Vector2(0.69f, 0.84f), Palette.UiPanel, true, false);
-            var pauseTitle = CreateStyledText("PauseTitle", pauseBox.transform, "一時停止", 42f, Palette.AccentXP, TextAlignmentOptions.Center);
-            Stretch(pauseTitle.rectTransform, new Vector2(0.1f, 0.80f), new Vector2(0.9f, 0.95f));
+            var pauseBox = CreatePanel("PauseBox", _pausePanel.transform, new Vector2(0.30f, 0.11f), new Vector2(0.70f, 0.89f), Palette.UiPanel, true, false);
+            var pauseTitle = CreateStyledText("PauseTitle", pauseBox.transform, "一時停止", 40f, Palette.AccentXP, TextAlignmentOptions.Center);
+            Stretch(pauseTitle.rectTransform, new Vector2(0.1f, 0.84f), new Vector2(0.9f, 0.96f));
 
-            CreateVolumeSlider(pauseBox.transform, "BGM", new Vector2(0.10f, 0.66f), new Vector2(0.90f, 0.75f), 0.65f, v => SynthAudioManager.Instance?.SetMusicVolume(v));
-            CreateVolumeSlider(pauseBox.transform, "SE", new Vector2(0.10f, 0.54f), new Vector2(0.90f, 0.63f), 0.80f, v => SynthAudioManager.Instance?.SetSfxVolume(v));
+            CreateVolumeSlider(pauseBox.transform, "BGM", new Vector2(0.08f, 0.72f), new Vector2(0.92f, 0.81f), 0.65f, v => SynthAudioManager.Instance?.SetMusicVolume(v));
+            CreateVolumeSlider(pauseBox.transform, "SE", new Vector2(0.08f, 0.61f), new Vector2(0.92f, 0.70f), 0.80f, v => SynthAudioManager.Instance?.SetSfxVolume(v));
 
-            CreateUiButton("ResumeBtn", pauseBox.transform, "ゲーム再開", new Vector2(0.18f, 0.37f), new Vector2(0.82f, 0.48f), Palette.AccentHeal, () => GameLoop.Instance?.TogglePause());
-            CreateUiButton("PauseHubBtn", pauseBox.transform, "出撃準備・戦績へ", new Vector2(0.18f, 0.22f), new Vector2(0.82f, 0.33f), Palette.AccentChest, () => GameLoop.Instance?.ReturnToHub());
-            CreateUiButton("RestartBtn", pauseBox.transform, "最初からやり直す", new Vector2(0.18f, 0.07f), new Vector2(0.82f, 0.18f), Palette.RedHoodPrimary, () => GameLoop.Instance?.PlayAgainImmediate());
+            var vfxRow = CreatePanel("VfxDensityRow", pauseBox.transform, new Vector2(0.08f, 0.50f), new Vector2(0.92f, 0.59f), Palette.UiPanelLight, true, false);
+            var vfxLbl = CreateStyledText("VfxDensityLbl", vfxRow.transform, "エフェクト", 20f, Palette.UiText, TextAlignmentOptions.Left);
+            Stretch(vfxLbl.rectTransform, new Vector2(0.05f, 0.10f), new Vector2(0.38f, 0.90f));
+            _vfxToggleBg = CreateUiButtonWithLabel(
+                "VfxDensityBtn",
+                vfxRow.transform,
+                "標準（迫力重視）",
+                new Vector2(0.40f, 0.12f),
+                new Vector2(0.96f, 0.88f),
+                Palette.UiPanel,
+                Palette.UiText,
+                18f,
+                () => FeelAndVfxManager.Instance?.ToggleReducedVfx(),
+                out _vfxToggleLabel);
+
+            CreateUiButton("ResumeBtn", pauseBox.transform, "ゲーム再開", new Vector2(0.16f, 0.35f), new Vector2(0.84f, 0.45f), Palette.AccentHeal, () => GameLoop.Instance?.TogglePause());
+            CreateUiButton("PauseHubBtn", pauseBox.transform, "出撃準備・戦績へ", new Vector2(0.16f, 0.21f), new Vector2(0.84f, 0.31f), Palette.AccentChest, () => GameLoop.Instance?.ReturnToHub());
+            CreateUiButton("RestartBtn", pauseBox.transform, "最初からやり直す", new Vector2(0.16f, 0.07f), new Vector2(0.84f, 0.17f), Palette.RedHoodPrimary, () => GameLoop.Instance?.PlayAgainImmediate());
 
             // 5. End Screen (Won / Lost + Score Trophy)
             _endPanel = CreatePanel("EndPanel", transform, Vector2.zero, Vector2.one, new Color(Palette.Shadow.r, Palette.Shadow.g, Palette.Shadow.b, 0.80f), false, true);
@@ -914,6 +1023,10 @@ namespace RedHoodSurvivor
             CreateUiButton("EndHubBtn", endBox.transform, "出撃準備・戦績へ", new Vector2(0.08f, 0.07f), new Vector2(0.48f, 0.21f), Palette.AccentChest, () => GameLoop.Instance?.ReturnToHub());
             CreateUiButton("EndRestartBtn", endBox.transform, "もう一度遊ぶ", new Vector2(0.52f, 0.07f), new Vector2(0.92f, 0.21f), Palette.RedHoodPrimary, () => GameLoop.Instance?.PlayAgainImmediate());
 
+            // Screen-edge vignette overlays (non-blocking, purely visual feedback)
+            _statusVignette = CreateVignetteImage("StatusVignette", _hudPanel.transform);
+            _edgeFlashVignette = CreateVignetteImage("EdgeFlashVignette", _hudPanel.transform);
+
             // Flash & Fade overlays
             _flashOverlay = CreatePanel("FlashOverlay", transform, Vector2.zero, Vector2.one, new Color(Palette.AccentXP.r, Palette.AccentXP.g, Palette.AccentXP.b, 0f), false, false).GetComponent<UnityEngine.UI.Image>();
             _fadeOverlay = CreatePanel("FadeOverlay", transform, Vector2.zero, Vector2.one, new Color(Palette.Shadow.r, Palette.Shadow.g, Palette.Shadow.b, 0f), false, false).GetComponent<UnityEngine.UI.Image>();
@@ -923,36 +1036,31 @@ namespace RedHoodSurvivor
         {
             _hubPanel = CreatePanel("HubPanel", transform, Vector2.zero, Vector2.one, new Color(0f, 0f, 0f, 0f), false, false);
 
-            // Top-left header framing the 3D RedHood_Rossi showcase
+            // Top-left header framing the 3D protagonist showcase
             var leftTop = CreatePanel("HubLeftTop", _hubPanel.transform, new Vector2(0.02f, 0.84f), new Vector2(0.38f, 0.96f), Palette.UiPanel, true, false);
-            var hubTitle = CreateStyledText("HubTitle", leftTop.transform, "森の入り口  —  出撃準備", 28f, Palette.AccentXP, TextAlignmentOptions.Left);
+            var hubTitle = CreateStyledText("HubTitle", leftTop.transform, "出撃準備", 28f, Palette.AccentXP, TextAlignmentOptions.Left);
             Stretch(hubTitle.rectTransform, new Vector2(0.06f, 0.50f), new Vector2(0.94f, 0.94f));
             _hubHeaderStatsText = CreateStyledText("HubHeaderStats", leftTop.transform, "ハイスコア: 0   ｜   クリア回数: 0回", 19f, Palette.UiText, TextAlignmentOptions.Left);
             Stretch(_hubHeaderStatsText.rectTransform, new Vector2(0.06f, 0.08f), new Vector2(0.94f, 0.48f));
 
-            // Bottom-left 3D model rotation controls
-            var leftBot = CreatePanel("HubLeftBot", _hubPanel.transform, new Vector2(0.02f, 0.04f), new Vector2(0.38f, 0.17f), Palette.UiPanel, true, false);
-            var mottoTxt = CreateStyledText("HubMotto", leftBot.transform, "永続強化なし — レベルアップ＆宝箱秘宝で築く純粋サバイバル", 15f, Palette.UiTextMuted, TextAlignmentOptions.Center);
-            mottoTxt.enableAutoSizing = true;
-            mottoTxt.fontSizeMin = 14f;
-            mottoTxt.fontSizeMax = 15f;
-            Stretch(mottoTxt.rectTransform, new Vector2(0.04f, 0.54f), new Vector2(0.96f, 0.94f));
-            CreateUiButton("TurnLeftBtn", leftBot.transform, "< 左回転", new Vector2(0.05f, 0.08f), new Vector2(0.48f, 0.48f), Palette.UiPanelLight, () => FindAnyObjectByType<RedHoodAnimator>()?.RotateHubPreview(-45f), 18f);
-            CreateUiButton("TurnRightBtn", leftBot.transform, "右回転 >", new Vector2(0.52f, 0.08f), new Vector2(0.95f, 0.48f), Palette.UiPanelLight, () => FindAnyObjectByType<RedHoodAnimator>()?.RotateHubPreview(45f), 18f);
+            // Bottom-left compact arrow-only 3D model rotation controls
+            var leftBot = CreatePanel("HubLeftBot", _hubPanel.transform, new Vector2(0.08f, 0.04f), new Vector2(0.32f, 0.115f), Palette.UiPanel, true, false);
+            CreateUiButton("TurnLeftBtn", leftBot.transform, "←", new Vector2(0.05f, 0.12f), new Vector2(0.47f, 0.88f), Palette.UiPanelLight, () => FindAnyObjectByType<RedHoodAnimator>()?.RotateHubPreview(-45f), 28f);
+            CreateUiButton("TurnRightBtn", leftBot.transform, "→", new Vector2(0.53f, 0.12f), new Vector2(0.95f, 0.88f), Palette.UiPanelLight, () => FindAnyObjectByType<RedHoodAnimator>()?.RotateHubPreview(45f), 28f);
 
             // Right Expedition Prep & Trophy Panel
             var rightBox = CreatePanel("HubRightPanel", _hubPanel.transform, new Vector2(0.41f, 0.04f), new Vector2(0.98f, 0.96f), Palette.UiPanel, true, false);
 
             // Section 1: Difficulty Mode Selection
             var diffHdr = CreateStyledText("DiffHdr", rightBox.transform, "難易度モード選択  （1 / 2 キーで切替）", 22f, Palette.AccentXP, TextAlignmentOptions.Left);
-            Stretch(diffHdr.rectTransform, new Vector2(0.03f, 0.90f), new Vector2(0.97f, 0.97f));
+            Stretch(diffHdr.rectTransform, new Vector2(0.03f, 0.90f), new Vector2(0.97f, 0.965f));
 
             for (int i = 0; i < 2; i++)
             {
                 DifficultyMode modeCopy = (DifficultyMode)i;
                 float xMin = i == 0 ? 0.03f : 0.51f;
                 float xMax = i == 0 ? 0.49f : 0.97f;
-                var cardGo = CreatePanel($"DiffCard_{i}", rightBox.transform, new Vector2(xMin, 0.74f), new Vector2(xMax, 0.89f), Palette.UiPanelLight, true, true);
+                var cardGo = CreatePanel($"DiffCard_{i}", rightBox.transform, new Vector2(xMin, 0.72f), new Vector2(xMax, 0.89f), Palette.UiPanelLight, true, true);
                 _diffCardBgs[i] = cardGo.GetComponent<UnityEngine.UI.Image>();
                 var btn = cardGo.AddComponent<UnityEngine.UI.Button>();
                 btn.onClick.AddListener(() => SelectDifficultyMode(modeCopy));
@@ -971,7 +1079,7 @@ namespace RedHoodSurvivor
                 _diffCardBadges[i] = badge;
             }
 
-            var diffDetailBox = CreatePanel("DiffDetailBox", rightBox.transform, new Vector2(0.03f, 0.62f), new Vector2(0.97f, 0.72f), Palette.UiPanelLight, true, false);
+            var diffDetailBox = CreatePanel("DiffDetailBox", rightBox.transform, new Vector2(0.03f, 0.59f), new Vector2(0.97f, 0.70f), Palette.UiPanelLight, true, false);
             _hubDiffDetailText = CreateStyledText("DiffDetailText", diffDetailBox.transform, "", 16f, Palette.UiText, TextAlignmentOptions.Center);
             _hubDiffDetailText.enableAutoSizing = true;
             _hubDiffDetailText.fontSizeMin = 14f;
@@ -980,7 +1088,7 @@ namespace RedHoodSurvivor
 
             // Section 2: Career High-Score & Records (3x2 Grid)
             var recHdr = CreateStyledText("RecHdr", rightBox.transform, "歴代ハイスコア・討伐戦績", 22f, Palette.AccentXP, TextAlignmentOptions.Left);
-            Stretch(recHdr.rectTransform, new Vector2(0.03f, 0.54f), new Vector2(0.97f, 0.60f));
+            Stretch(recHdr.rectTransform, new Vector2(0.03f, 0.50f), new Vector2(0.97f, 0.565f));
 
             string[] recLabels =
             {
@@ -1007,45 +1115,29 @@ namespace RedHoodSurvivor
                 int row = i / 3;
                 float xMin = 0.03f + col * 0.32f;
                 float xMax = xMin + 0.30f;
-                float yMax = 0.53f - row * 0.125f;
-                float yMin = yMax - 0.11f;
+                float yMax = 0.485f - row * 0.155f;
+                float yMin = yMax - 0.135f;
 
                 var statCard = CreatePanel($"RecordCard_{i}", rightBox.transform, new Vector2(xMin, yMin), new Vector2(xMax, yMax), Palette.UiPanelLight, true, false);
                 var cap = CreateStyledText($"RecordCap_{i}", statCard.transform, recLabels[i], 15f, Palette.UiTextMuted, TextAlignmentOptions.Center);
                 cap.characterSpacing = 1.5f;
                 Stretch(cap.rectTransform, new Vector2(0.05f, 0.58f), new Vector2(0.95f, 0.92f));
 
-                var val = CreateStyledText($"RecordVal_{i}", statCard.transform, "0", 26f, recAccents[i], TextAlignmentOptions.Center);
+                var val = CreateStyledText($"RecordVal_{i}", statCard.transform, "0", 28f, recAccents[i], TextAlignmentOptions.Center);
                 val.enableAutoSizing = true;
                 val.fontSizeMin = 16f;
-                val.fontSizeMax = 26f;
+                val.fontSizeMax = 28f;
                 Stretch(val.rectTransform, new Vector2(0.05f, 0.08f), new Vector2(0.95f, 0.58f));
                 _recordValueTexts[i] = val;
             }
 
-            // Section 3: Run Arsenal & Rules Overview
-            var rulesBox = CreatePanel("HubRulesBox", rightBox.transform, new Vector2(0.03f, 0.15f), new Vector2(0.97f, 0.28f), Palette.UiPanelLight, true, false);
-            var rulesTitle = CreateStyledText("HubRulesTitle", rulesBox.transform, "ラン標準サポート ＆ 報酬システム", 17f, Palette.AccentMikiri, TextAlignmentOptions.Left);
-            Stretch(rulesTitle.rectTransform, new Vector2(0.03f, 0.64f), new Vector2(0.97f, 0.94f));
-            var rulesBody = CreateStyledText(
-                "HubRulesBody",
-                rulesBox.transform,
-                "・開幕武器3択 ＆ 標準リロール権 3回（[R]キーで報酬引き直し）\n・レベルアップ報酬 22種（進化11種） ＋ 宝箱限定レリック 全8種！",
-                16f,
-                Palette.UiText,
-                TextAlignmentOptions.Left);
-            rulesBody.enableAutoSizing = true;
-            rulesBody.fontSizeMin = 14f;
-            rulesBody.fontSizeMax = 16f;
-            Stretch(rulesBody.rectTransform, new Vector2(0.03f, 0.08f), new Vector2(0.97f, 0.64f));
-
-            // Section 4: Primary Depart CTA
+            // Section 3: Primary Depart CTA
             _departBtnBg = CreateUiButtonWithLabel(
                 "DepartBtn",
                 rightBox.transform,
                 "満月の森へ出発！ (SPACE)",
-                new Vector2(0.03f, 0.03f),
-                new Vector2(0.97f, 0.13f),
+                new Vector2(0.03f, 0.04f),
+                new Vector2(0.97f, 0.155f),
                 Palette.RedHoodPrimary,
                 Palette.UiText,
                 28f,
@@ -1155,6 +1247,20 @@ namespace RedHoodSurvivor
             slider.maxValue = 1f;
             slider.value = initial;
             slider.onValueChanged.AddListener(v => onChanged?.Invoke(v));
+        }
+
+        UnityEngine.UI.Image CreateVignetteImage(string name, Transform parent)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            go.transform.SetParent(parent, false);
+            go.transform.SetAsFirstSibling(); // Draw behind HUD cards so text stays 100% readable!
+            Stretch(go.GetComponent<RectTransform>(), Vector2.zero, Vector2.one);
+            var img = go.GetComponent<UnityEngine.UI.Image>();
+            img.sprite = UiSpriteFactory.VignetteOverlay();
+            img.type = UnityEngine.UI.Image.Type.Simple;
+            img.color = new Color(Palette.AccentDanger.r, Palette.AccentDanger.g, Palette.AccentDanger.b, 0f);
+            img.raycastTarget = false;
+            return img;
         }
 
         static void Stretch(RectTransform rt, Vector2 anchorMin, Vector2 anchorMax)

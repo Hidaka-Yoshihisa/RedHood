@@ -35,8 +35,8 @@ namespace RedHoodSurvivor
             var floor = CreateProp("ForestFloor", PrimitiveType.Cylinder, arenaRoot, new Vector3(0f, -0.25f, 0f), Vector3.zero, new Vector3(72f, 0.25f, 72f), floorMat, false);
             floor.layer = 0;
 
-            // Subtle clearing ring at center
-            CreateProp("ClearingRing", PrimitiveType.Cylinder, arenaRoot, new Vector3(0f, 0.01f, 0f), Vector3.zero, new Vector3(11f, 0.01f, 11f), ringMat, false);
+            // Subtle clearing ring at center (flush 4mm height so boot soles at Y=0 sit cleanly on ground shadow)
+            CreateProp("ClearingRing", PrimitiveType.Cylinder, arenaRoot, new Vector3(0f, 0.002f, 0f), Vector3.zero, new Vector3(11f, 0.002f, 11f), ringMat, false);
 
             // Perimeter forest wall of trees (radius 30..37)
             var rng = new System.Random(1594);

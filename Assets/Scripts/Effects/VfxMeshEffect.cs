@@ -3,10 +3,13 @@ using UnityEngine;
 namespace RedHoodSurvivor
 {
     /// <summary>
-    /// Pooled animated 3D VFX mesh controller driving scale easing, spin, and shader progress/alpha.
+    /// Pooled animated 3D VFX mesh controller driving scale easing, spin, per-instance MPB colors,
+    /// shader progress/alpha, and automatic crowd-visibility opacity scaling.
     /// </summary>
     public class VfxMeshEffect : MonoBehaviour
     {
+        public static int ActiveCount { get; private set; }
+
         private static readonly int ProgressProp = Shader.PropertyToID("_Progress");
         private static readonly int AlphaProp = Shader.PropertyToID("_Alpha");
         private static readonly int BaseColorProp = Shader.PropertyToID("_BaseColor");
@@ -23,6 +26,7 @@ namespace RedHoodSurvivor
         private float _elapsed;
         private float _baseAlpha;
         private bool _hasColorOverride;
+        private bool _bypassOpacityGuard;
         private Color _edgeColor;
         private Color _coreColor;
         private System.Action<VfxMeshEffect> _onRelease;
@@ -36,6 +40,16 @@ namespace RedHoodSurvivor
             _mpb = new MaterialPropertyBlock();
         }
 
+        void OnEnable()
+        {
+            ActiveCount++;
+        }
+
+        void OnDisable()
+        {
+            ActiveCount = Mathf.Max(0, ActiveCount - 1);
+        }
+
         public void Play(
             Mesh mesh,
             Material mat,
@@ -47,7 +61,8 @@ namespace RedHoodSurvivor
             float duration,
             System.Action<VfxMeshEffect> onRelease,
             Color? edgeColorOverride = null,
-            Color? coreColorOverride = null)
+            Color? coreColorOverride = null,
+            bool bypassOpacityGuard = false)
         {
             _filter.sharedMesh = mesh;
             _renderer.sharedMaterial = mat;
@@ -61,6 +76,7 @@ namespace RedHoodSurvivor
             _duration = Mathf.Max(0.05f, duration);
             _elapsed = 0f;
             _onRelease = onRelease;
+            _bypassOpacityGuard = bypassOpacityGuard;
             _hasColorOverride = edgeColorOverride.HasValue || coreColorOverride.HasValue;
             _edgeColor = edgeColorOverride ?? (mat != null && mat.HasProperty(BaseColorProp) ? mat.GetColor(BaseColorProp) : Color.white);
             _coreColor = coreColorOverride ?? (mat != null && mat.HasProperty(CoreColorProp) ? mat.GetColor(CoreColorProp) : Color.white);
@@ -94,8 +110,11 @@ namespace RedHoodSurvivor
         void ApplyProps(float u)
         {
             if (_renderer == null || _mpb == null) return;
+            float guard = _bypassOpacityGuard
+                ? 1f
+                : (FeelAndVfxManager.Instance != null ? FeelAndVfxManager.Instance.DynamicAttackVfxAlpha : 1f);
             _mpb.SetFloat(ProgressProp, u);
-            _mpb.SetFloat(AlphaProp, _baseAlpha * (1f - u * u));
+            _mpb.SetFloat(AlphaProp, _baseAlpha * (1f - u * u) * guard);
             if (_hasColorOverride)
             {
                 _mpb.SetColor(BaseColorProp, _edgeColor);

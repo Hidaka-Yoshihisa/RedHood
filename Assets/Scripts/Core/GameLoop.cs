@@ -355,7 +355,7 @@ namespace RedHoodSurvivor
                     };
                     if (player != null) player.Heal(25f);
                     AddSpirit(25f);
-                    if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayEvolutionFanfare();
+                    if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayChestOpen();
                 }
                 else
                 {

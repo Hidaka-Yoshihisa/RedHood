@@ -19,8 +19,10 @@ namespace RedHoodSurvivor
         public Renderer AuraRenderer;
         public Renderer FaceRenderer;
 
-        // Skinned Blender model rig extensions
+        // Skinned Blender / Mixamo Humanoid model rig extensions
         public bool UsesSkinnedModel;
+        public bool UsesHumanoidAnimator;
+        public Animator HumanoidAnimator;
         public Transform ModelRoot;
         public SkinnedMeshRenderer BodySmr;
         public int BlinkShapeIdx = -1;
@@ -80,6 +82,12 @@ namespace RedHoodSurvivor
     {
         public static RedHoodRig BuildVisual(Transform parent)
         {
+            GameObject mixamoPrefab = Resources.Load<GameObject>("Models/RedHood_Mixamo");
+            if (mixamoPrefab != null)
+            {
+                return BuildFromMixamoHumanoid(parent, mixamoPrefab);
+            }
+
             GameObject modelPrefab = Resources.Load<GameObject>("Models/RedHood_Rossi");
             if (modelPrefab != null)
             {
@@ -87,6 +95,89 @@ namespace RedHoodSurvivor
             }
 
             return BuildProceduralFallback(parent);
+        }
+
+        static RedHoodRig BuildFromMixamoHumanoid(Transform parent, GameObject modelPrefab)
+        {
+            var rig = new RedHoodRig
+            {
+                Root = parent,
+                UsesSkinnedModel = true,
+                UsesHumanoidAnimator = true
+            };
+
+            var rigRootGo = new GameObject("RigVisualRoot");
+            rigRootGo.transform.SetParent(parent, false);
+            rig.RigRoot = rigRootGo.transform;
+
+            var bodyPivot = new GameObject("VisualBody").transform;
+            bodyPivot.SetParent(rig.RigRoot, false);
+            bodyPivot.localPosition = Vector3.zero;
+            rig.VisualBody = bodyPivot;
+
+            var modelGo = Object.Instantiate(modelPrefab, bodyPivot, false);
+            modelGo.name = "RedHood_Mixamo_Model";
+            modelGo.transform.localPosition = Vector3.zero;
+            modelGo.transform.localRotation = Quaternion.identity;
+            modelGo.transform.localScale = Vector3.one * 1.04f;
+            rig.ModelRoot = modelGo.transform;
+
+            Texture2D albedoTex = Resources.Load<Texture2D>("Models/RedHood_Mixamo_Albedo");
+            Material toonMat = albedoTex != null
+                ? ToonMaterialFactory.CreateToonTextured(Color.white, albedoTex, 0.30f, 0.14f)
+                : ToonMaterialFactory.CreateToon(Palette.RedHoodPrimary, 0.30f, 0.14f);
+            if (toonMat != null)
+            {
+                toonMat.SetColor("_ShadowTint", new Color(0.38f, 0.34f, 0.42f, 1f));
+            }
+
+            foreach (var rend in modelGo.GetComponentsInChildren<Renderer>(true))
+            {
+                if (rend is SkinnedMeshRenderer smr)
+                {
+                    smr.updateWhenOffscreen = true;
+                    rig.BodySmr = smr;
+                }
+                int slotCount = Mathf.Max(1, rend.sharedMaterials.Length);
+                Material[] mats = new Material[slotCount];
+                for (int i = 0; i < slotCount; i++) mats[i] = toonMat;
+                rend.sharedMaterials = mats;
+            }
+
+            // Configure Humanoid Animator (Idle <-> Mixamo Running)
+            var animator = modelGo.GetComponent<Animator>();
+            if (animator == null) animator = modelGo.AddComponent<Animator>();
+            var controller = Resources.Load<RuntimeAnimatorController>("Models/RedHood_Mixamo");
+            if (controller != null)
+            {
+                animator.runtimeAnimatorController = controller;
+            }
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            animator.updateMode = AnimatorUpdateMode.Normal;
+            rig.HumanoidAnimator = animator;
+
+            // Bind reference limb transforms for any camera/diagnostic consumers
+            rig.Hips = FindDeepChild(modelGo.transform, "mixamorig:Hips");
+            rig.Head = FindDeepChild(modelGo.transform, "mixamorig:Head");
+            rig.ThighL = FindDeepChild(modelGo.transform, "mixamorig:LeftUpLeg");
+            rig.ThighR = FindDeepChild(modelGo.transform, "mixamorig:RightUpLeg");
+            rig.LeftLeg = rig.ThighL;
+            rig.RightLeg = rig.ThighR;
+
+            // Ground awakening VFX ring (pure visual aura when Spirit reaches 100%)
+            var auraVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentAura, Palette.VfxCoreWhite, 1, 5.5f, 0.85f);
+            var auraGo = CreateMeshPart("AuraRing", ProceduralVfxMeshes.GetHollowRing(), rig.RigRoot, new Vector3(0f, 0.05f, 0f), Vector3.zero, new Vector3(1.1f, 1f, 1.1f), auraVfxMat);
+            rig.AuraRing = auraGo.transform;
+            rig.AuraRenderer = auraGo.GetComponent<Renderer>();
+            if (rig.AuraRenderer != null)
+            {
+                rig.AuraRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                rig.AuraRenderer.receiveShadows = false;
+            }
+            auraGo.SetActive(false);
+
+            return rig;
         }
 
         static RedHoodRig BuildFromSkinnedModel(Transform parent, GameObject modelPrefab)

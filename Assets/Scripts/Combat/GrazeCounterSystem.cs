@@ -96,8 +96,9 @@ namespace RedHoodSurvivor
                     if (delta.sqrMagnitude <= CounterBlastRadius * CounterBlastRadius)
                     {
                         Vector3 push = delta.sqrMagnitude > 0.001f ? delta.normalized : Vector3.forward;
-                        float finalDmg = _combat != null ? _combat.ComputeFinalHitDamage(w, dmg) : dmg;
-                        w.ApplyDamage(finalDmg, push, 16f);
+                        bool isCrit = false;
+                        float finalDmg = _combat != null ? _combat.ComputeFinalHitDamage(w, dmg, out isCrit) : dmg;
+                        w.ApplyDamage(finalDmg, push, 16f, true, isCrit);
                     }
                 }
             }

@@ -4,12 +4,14 @@ using UnityEngine;
 namespace RedHoodSurvivor.Editor
 {
     /// <summary>
-    /// Configures consistent import settings for the Blender-authored RedHood_Rossi FBX
-    /// and its 1024x1024 normal / awakened face textures.
+    /// Configures consistent import settings for the Mixamo 65-bone RedHood_Mixamo FBX (Generic 1:1 rig),
+    /// legacy RedHood_Rossi FBX, and character albedo/normal textures.
     /// </summary>
     public class RedHoodModelImporter : AssetPostprocessor
     {
-        private const string FbxPath = "Assets/Resources/Models/RedHood_Rossi.fbx";
+        private const string MixamoFbxPath = "Assets/Resources/Models/RedHood_Mixamo.fbx";
+        private const string MixamoAlbedoPrefix = "Assets/Resources/Models/RedHood_Mixamo_Albedo";
+        private const string LegacyFbxPath = "Assets/Resources/Models/RedHood_Rossi.fbx";
         private const string CharTexPrefix = "Assets/Resources/Models/RedHood_CharTex";
         private const string CharNormPrefix = "Assets/Resources/Models/RedHood_CharNormal";
         private const string CapeNormPrefix = "Assets/Resources/Models/RedHood_CapeNormal";
@@ -21,20 +23,68 @@ namespace RedHoodSurvivor.Editor
 
         void OnPreprocessModel()
         {
-            if (assetPath != FbxPath) return;
+            if (assetPath == MixamoFbxPath)
+            {
+                var importer = (ModelImporter)assetImporter;
+                importer.useFileScale = true;
+                importer.globalScale = 1.0f;
+                importer.importBlendShapes = true;
+                importer.importAnimation = true;
+                importer.importCameras = false;
+                importer.importLights = false;
+                importer.animationType = ModelImporterAnimationType.Generic;
+                importer.avatarSetup = ModelImporterAvatarSetup.NoAvatar;
+                importer.animationCompression = ModelImporterAnimationCompression.Off;
+                importer.isReadable = false;
+                importer.importNormals = ModelImporterNormals.Import;
+                importer.meshCompression = ModelImporterMeshCompression.Off;
+                importer.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
+                return;
+            }
+
+            if (assetPath == LegacyFbxPath)
+            {
+                var importer = (ModelImporter)assetImporter;
+                importer.globalScale = 1.0f;
+                importer.useFileScale = true;
+                importer.importBlendShapes = true;
+                importer.importAnimation = false;
+                importer.importCameras = false;
+                importer.importLights = false;
+                importer.animationType = ModelImporterAnimationType.Generic;
+                importer.isReadable = false;
+                importer.importNormals = ModelImporterNormals.Import;
+                importer.meshCompression = ModelImporterMeshCompression.Off;
+                importer.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
+            }
+        }
+
+        void OnPreprocessAnimation()
+        {
+            if (assetPath != MixamoFbxPath) return;
 
             var importer = (ModelImporter)assetImporter;
-            importer.globalScale = 1.0f;
-            importer.useFileScale = true;
-            importer.importBlendShapes = true;
-            importer.importAnimation = false;
-            importer.importCameras = false;
-            importer.importLights = false;
-            importer.animationType = ModelImporterAnimationType.Generic;
-            importer.isReadable = false;
-            importer.importNormals = ModelImporterNormals.Import;
-            importer.meshCompression = ModelImporterMeshCompression.Off;
-            importer.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
+            var defaults = importer.defaultClipAnimations;
+            if (defaults == null || defaults.Length == 0) return;
+
+            var clips = new ModelImporterClipAnimation[defaults.Length];
+            for (int i = 0; i < defaults.Length; i++)
+            {
+                var c = defaults[i];
+                string src = (c.takeName ?? c.name ?? "").ToLowerInvariant();
+                if (src.Contains("idle"))
+                {
+                    c.name = "Idle";
+                }
+                else if (src.Contains("run"))
+                {
+                    c.name = "Running";
+                }
+                c.loopTime = true;
+                c.loopPose = false;
+                clips[i] = c;
+            }
+            importer.clipAnimations = clips;
         }
 
         void OnPreprocessTexture()
@@ -50,7 +100,7 @@ namespace RedHoodSurvivor.Editor
                 return;
             }
 
-            bool is2K = assetPath.StartsWith(CharTexPrefix) || assetPath.StartsWith(CapePrefix);
+            bool is2K = assetPath.StartsWith(MixamoAlbedoPrefix) || assetPath.StartsWith(CharTexPrefix) || assetPath.StartsWith(CapePrefix);
             bool isEye = assetPath.StartsWith(EyeIrisPrefix);
             bool isCharTex = is2K || assetPath.StartsWith(FacePrefix) || assetPath.StartsWith(HairPrefix) || assetPath.StartsWith(SkirtPrefix) || isEye;
             if (!isCharTex) return;

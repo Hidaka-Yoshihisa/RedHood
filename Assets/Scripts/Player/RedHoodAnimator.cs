@@ -41,8 +41,10 @@ namespace RedHoodSurvivor
         private float _popDuration = 0.15f;
         private float _popPeak = 1.25f;
         private float _baseBodyY;
-        private float _hubPreviewYaw = 14f;
+        private float _hubPreviewYaw = 0f;
         private bool _faceAwakened;
+        private static readonly int SpeedParamHash = Animator.StringToHash("Speed");
+        private static readonly int RunRateParamHash = Animator.StringToHash("RunRate");
 
         // Cached skinned bone binds (axis-invariant relative to RigRoot!)
         private BoneBind _hips, _spine, _chest, _neck, _head, _hoodBack, _hairL, _hairR;
@@ -174,7 +176,7 @@ namespace RedHoodSurvivor
             _idleTime += dt;
 
             float gaitPhase = _gaitTime * Mathf.PI * 2f;
-            float gaitBob = Mathf.Abs(Mathf.Sin(gaitPhase)) * BobAmp * _speedBlend;
+            float gaitBob = _rig.UsesHumanoidAnimator ? 0f : Mathf.Abs(Mathf.Sin(gaitPhase)) * BobAmp * _speedBlend;
             float idleBreathe = _rig.UsesSkinnedModel ? 0f : Mathf.Sin(_idleTime * Mathf.PI * 1.2f) * 0.012f * (1f - _speedBlend * 0.7f);
 
             Vector3 bodyPos = _rig.VisualBody.localPosition;
@@ -186,9 +188,13 @@ namespace RedHoodSurvivor
             Vector3 localVel = transform.InverseTransformDirection(vel);
             Vector3 localAccel = transform.InverseTransformDirection(accel);
 
-            float targetPitch = Mathf.Clamp((localVel.z / maxSpd) * LeanAngle + localAccel.z * 0.25f, -14f, 15f) * _speedBlend;
-            float targetBank = Mathf.Clamp(-localVel.x * 0.8f - localAccel.x * 0.2f, -11f, 11f) * _speedBlend;
-            float halfRoll = Mathf.Sin(gaitPhase * 0.5f) * 2.0f * _speedBlend;
+            float targetPitch = _rig.UsesHumanoidAnimator
+                ? 0f
+                : Mathf.Clamp((localVel.z / maxSpd) * LeanAngle + localAccel.z * 0.25f, -14f, 15f) * _speedBlend;
+            float targetBank = _rig.UsesHumanoidAnimator
+                ? 0f
+                : Mathf.Clamp(-localVel.x * 0.8f - localAccel.x * 0.2f, -11f, 11f) * _speedBlend;
+            float halfRoll = _rig.UsesHumanoidAnimator ? 0f : Mathf.Sin(gaitPhase * 0.5f) * 2.0f * _speedBlend;
 
             _smoothedPitch = Mathf.Lerp(_smoothedPitch, targetPitch, 1f - Mathf.Exp(-10f * dt));
             _smoothedBank = Mathf.Lerp(_smoothedBank, targetBank + halfRoll, 1f - Mathf.Exp(-10f * dt));
@@ -204,12 +210,19 @@ namespace RedHoodSurvivor
             {
                 _popScale = 1f;
             }
-            float idleSquash = 1f + Mathf.Sin(_idleTime * Mathf.PI * 1.2f) * 0.010f;
+            float idleSquash = _rig.UsesHumanoidAnimator ? 1f : (1f + Mathf.Sin(_idleTime * Mathf.PI * 1.2f) * 0.010f);
             _rig.VisualBody.localScale = new Vector3(_popScale, _popScale * idleSquash, _popScale);
 
             bool activeAwakened = GameLoop.Instance != null && GameLoop.Instance.IsAwakened;
 
-            if (_rig.UsesSkinnedModel)
+            if (_rig.UsesHumanoidAnimator && _rig.HumanoidAnimator != null)
+            {
+                float animSpeed = isHub ? 0f : _speedBlend;
+                float runRate = Mathf.Lerp(0.88f, 1.32f, animSpeed) * (activeAwakened ? 1.22f : 1.0f);
+                _rig.HumanoidAnimator.SetFloat(SpeedParamHash, animSpeed);
+                _rig.HumanoidAnimator.SetFloat(RunRateParamHash, runRate);
+            }
+            else if (_rig.UsesSkinnedModel)
             {
                 AnimateSkinnedModel(gaitPhase, dt, isHub, activeAwakened);
                 AnimateFacialBlendShapes(isHub, activeAwakened);

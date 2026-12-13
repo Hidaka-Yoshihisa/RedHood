@@ -57,6 +57,11 @@ namespace RedHoodSurvivor
         private float _animTime;
         private float _weaveSeed;
         private float _hitFlashTimer;
+        private Color _hitFlashColor = Palette.VfxCoreWhite;
+        private Renderer[] _bodyRenderers;
+        private MaterialPropertyBlock _hitMpb;
+        private bool _flashApplied;
+        private static readonly int EmissionColorProp = Shader.PropertyToID("_EmissionColor");
         private System.Action<WolfEntity> _onKilled;
 
         public void Initialize(WolfKind kind, float hpScale, float speedMult, float dmgMult, System.Action<WolfEntity> onKilled)
@@ -81,7 +86,10 @@ namespace RedHoodSurvivor
                 _rig = WolfVisualBuilder.BuildVisual(transform, kind);
                 _builtKind = kind;
                 _hasVisual = true;
+                CacheBodyRenderers();
             }
+            if (_hitMpb == null) _hitMpb = new MaterialPropertyBlock();
+            ClearHitFlashEmission();
 
             switch (kind)
             {
@@ -173,6 +181,44 @@ namespace RedHoodSurvivor
             {
                 Destroy(transform.GetChild(i).gameObject);
             }
+            _bodyRenderers = null;
+        }
+
+        void CacheBodyRenderers()
+        {
+            var list = new System.Collections.Generic.List<Renderer>(12);
+            foreach (var r in GetComponentsInChildren<Renderer>(true))
+            {
+                if (_rig != null && _rig.TelegraphLine != null && r.transform.IsChildOf(_rig.TelegraphLine)) continue;
+                list.Add(r);
+            }
+            _bodyRenderers = list.ToArray();
+        }
+
+        void ApplyHitFlashEmission(Color emission)
+        {
+            if (_bodyRenderers == null || _hitMpb == null) return;
+            for (int i = 0; i < _bodyRenderers.Length; i++)
+            {
+                var r = _bodyRenderers[i];
+                if (r == null) continue;
+                r.GetPropertyBlock(_hitMpb);
+                _hitMpb.SetColor(EmissionColorProp, emission);
+                r.SetPropertyBlock(_hitMpb);
+            }
+            _flashApplied = true;
+        }
+
+        void ClearHitFlashEmission()
+        {
+            if (!_flashApplied || _bodyRenderers == null || _hitMpb == null) return;
+            for (int i = 0; i < _bodyRenderers.Length; i++)
+            {
+                var r = _bodyRenderers[i];
+                if (r == null) continue;
+                r.SetPropertyBlock(null);
+            }
+            _flashApplied = false;
         }
 
         public void TickWolf(float dt, RedHoodController player)
@@ -188,14 +234,20 @@ namespace RedHoodSurvivor
             if (_hitFlashTimer > 0f)
             {
                 _hitFlashTimer -= dt;
+                float flashU = Mathf.Clamp01(_hitFlashTimer / 0.085f);
                 if (_rig != null && _rig.BodyPivot != null)
                 {
-                    _rig.BodyPivot.localScale = Vector3.one * baseScale * (1f + 0.15f * Mathf.Clamp01(_hitFlashTimer / 0.1f));
+                    _rig.BodyPivot.localScale = Vector3.one * baseScale * (1f + 0.14f * flashU);
                 }
+                ApplyHitFlashEmission(_hitFlashColor * flashU);
             }
-            else if (_rig != null && _rig.BodyPivot != null)
+            else
             {
-                _rig.BodyPivot.localScale = Vector3.one * baseScale;
+                if (_rig != null && _rig.BodyPivot != null)
+                {
+                    _rig.BodyPivot.localScale = Vector3.one * baseScale;
+                }
+                if (_flashApplied) ClearHitFlashEmission();
             }
 
             if (_knockbackVel.sqrMagnitude > 0.01f)
@@ -371,11 +423,19 @@ namespace RedHoodSurvivor
             }
         }
 
-        public void ApplyDamage(float amount, Vector3 knockbackDir, float knockbackForce, bool allowExecute = true)
+        public void ApplyDamage(float amount, Vector3 knockbackDir, float knockbackForce, bool allowExecute = true, bool isCrit = false)
         {
             if (IsDead) return;
             CurrentHp -= amount;
-            _hitFlashTimer = 0.1f;
+            _hitFlashTimer = 0.085f;
+            _hitFlashColor = isCrit ? Palette.AccentEvoGold * 1.35f : Palette.VfxCoreWhite * 0.90f;
+            ApplyHitFlashEmission(_hitFlashColor);
+
+            if (FeelAndVfxManager.Instance != null)
+            {
+                if (isCrit) FeelAndVfxManager.Instance.PlayCritFeedback(transform.position, amount);
+                else FeelAndVfxManager.Instance.PlayHitDamageNumber(transform.position, amount);
+            }
 
             // RelicExecutioner check on non-boss enemies below 20% HP
             if (allowExecute && !IsBoss && CurrentHp > 0f && CurrentHp <= MaxHp * 0.20f)

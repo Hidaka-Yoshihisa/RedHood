@@ -10,6 +10,7 @@ namespace RedHoodSurvivor
     {
         private static Sprite _whiteSolid;
         private static Sprite _roundedPanel;
+        private static Sprite _vignetteOverlay;
         private static Sprite _fistIcon;
         private static Sprite _hoodIcon;
         private static Sprite _starIcon;
@@ -47,6 +48,37 @@ namespace RedHoodSurvivor
             tex.Apply();
             _roundedPanel = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(radius, radius, radius, radius));
             return _roundedPanel;
+        }
+
+        /// <summary>
+        /// Soft radial edge-vignette texture: transparent across the inner 60% of the screen,
+        /// smoothly glowing around outer borders & corners for Damage, Mikiri, and Shura Awakening frames.
+        /// </summary>
+        public static Sprite VignetteOverlay()
+        {
+            if (_vignetteOverlay != null) return _vignetteOverlay;
+            const int size = 128;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.filterMode = FilterMode.Bilinear;
+            float half = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x - half) / half;
+                    float ny = (y - half) / half;
+                    float edge = Mathf.Max(Mathf.Abs(nx), Mathf.Abs(ny));
+                    float radial = Mathf.Sqrt(nx * nx + ny * ny) * 0.85f;
+                    float dist = Mathf.Max(edge, radial);
+                    float a = Mathf.Clamp01((dist - 0.62f) / 0.38f);
+                    a = a * a;
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+            }
+            tex.Apply();
+            _vignetteOverlay = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+            return _vignetteOverlay;
         }
 
         public static Sprite FistGlyph()

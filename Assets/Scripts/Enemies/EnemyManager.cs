@@ -126,6 +126,7 @@ namespace RedHoodSurvivor
                 float bossHp = MidBossHpScales[_midBossStage] * diff.EnemyHpMult;
                 _midBossStage++;
                 _activeBoss = SpawnWolf(WolfKind.GrannyMidBoss, bossHp, diff.EnemySpeedMult, diff.EnemyDamageMult);
+                if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayWolfHowl();
                 if (FeelAndVfxManager.Instance != null)
                 {
                     FeelAndVfxManager.Instance.SpawnFloatingText(_player.transform.position + Vector3.up * 2.2f, "おばあちゃん変装オオカミ出現！", Palette.AccentDanger, 1.35f);
@@ -136,6 +137,7 @@ namespace RedHoodSurvivor
             {
                 _alphaBossSpawned = true;
                 _activeBoss = SpawnWolf(WolfKind.AlphaBoss, 1.25f * diff.EnemyHpMult, diff.EnemySpeedMult, diff.EnemyDamageMult);
+                if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayWolfHowl();
                 if (FeelAndVfxManager.Instance != null)
                 {
                     string bossMsg = loop.ActiveDifficulty == DifficultyMode.CrimsonMoonHard ? "紅月の大魔王ウルフ出現！" : "満月の大ボス出現！";
@@ -289,8 +291,9 @@ namespace RedHoodSurvivor
 
             if (FeelAndVfxManager.Instance != null)
             {
-                Color burstCol = kind == WolfKind.GoldenTreasureWolf ? Palette.AccentEvoGold : Palette.WolfSecondary;
-                FeelAndVfxManager.Instance.PlayBurst(deathPos + Vector3.up * 0.5f, burstCol, wasAlpha ? 24 : 8, 1.2f, 1.0f);
+                bool isGolden = kind == WolfKind.GoldenTreasureWolf;
+                bool isBoss = wasAlpha || kind == WolfKind.GrannyMidBoss;
+                FeelAndVfxManager.Instance.PlayEnemyDeathPop(deathPos, Palette.WolfSecondary, isGolden, isBoss);
             }
             if (PickupManager.Instance != null)
             {

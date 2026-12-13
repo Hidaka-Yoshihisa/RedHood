@@ -280,8 +280,9 @@ namespace RedHoodSurvivor
                 if ((wp - pos).sqrMagnitude <= r * r)
                 {
                     _hitWolves.Add(w);
-                    float finalDmg = combat != null ? combat.ComputeFinalHitDamage(w, _damage) : _damage;
-                    w.ApplyDamage(finalDmg, _dir, _knockback);
+                    bool isCrit = false;
+                    float finalDmg = combat != null ? combat.ComputeFinalHitDamage(w, _damage, out isCrit) : _damage;
+                    w.ApplyDamage(finalDmg, _dir, _knockback, true, isCrit);
                     combat?.TryProcChainLightning(w, finalDmg);
 
                     if (_mode == ProjectileMode.SilverDagger)

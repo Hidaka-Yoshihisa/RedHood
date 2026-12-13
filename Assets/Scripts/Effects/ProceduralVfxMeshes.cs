@@ -14,6 +14,7 @@ namespace RedHoodSurvivor
         private static Mesh _energyLance;
         private static Mesh _softDisc;
         private static Mesh _telegraphQuad;
+        private static Mesh _afterimageSilhouette;
         private static Texture2D _sparkSprite;
 
         public static Mesh GetCrescentArc()
@@ -250,6 +251,56 @@ namespace RedHoodSurvivor
             var tris = new[] { 0, 2, 1, 0, 3, 2 };
             _telegraphQuad = BuildMesh("VfxTelegraphQuad", verts, uvs, tris);
             return _telegraphQuad;
+        }
+
+        /// <summary>
+        /// Stylized standing hooded-cloak silhouette mesh (~1.35m tall) used for Mikiri & Shura Awakening afterimages.
+        /// </summary>
+        public static Mesh GetAfterimageSilhouette()
+        {
+            if (_afterimageSilhouette != null) return _afterimageSilhouette;
+
+            const int radSegs = 14;
+            float[] heights = { 0.06f, 0.42f, 0.86f, 1.14f, 1.38f };
+            float[] radiiX  = { 0.48f, 0.36f, 0.34f, 0.25f, 0.05f };
+            float[] radiiZ  = { 0.44f, 0.32f, 0.28f, 0.24f, 0.05f };
+            int rings = heights.Length;
+
+            var verts = new Vector3[(radSegs + 1) * rings];
+            var uvs = new Vector2[verts.Length];
+            var tris = new List<int>(radSegs * (rings - 1) * 6);
+
+            for (int r = 0; r < rings; r++)
+            {
+                float v = (float)r / (rings - 1);
+                for (int s = 0; s <= radSegs; s++)
+                {
+                    float u = (float)s / radSegs;
+                    float ang = u * Mathf.PI * 2f;
+                    int idx = r * (radSegs + 1) + s;
+                    float zFlare = r <= 1 && Mathf.Sin(ang) < 0f ? 1.25f : 1.0f;
+                    verts[idx] = new Vector3(Mathf.Cos(ang) * radiiX[r], heights[r], Mathf.Sin(ang) * radiiZ[r] * zFlare);
+                    uvs[idx] = new Vector2(u, v);
+                }
+            }
+
+            for (int r = 0; r < rings - 1; r++)
+            {
+                for (int s = 0; s < radSegs; s++)
+                {
+                    int row0 = r * (radSegs + 1);
+                    int row1 = (r + 1) * (radSegs + 1);
+                    tris.Add(row0 + s);
+                    tris.Add(row1 + s);
+                    tris.Add(row1 + s + 1);
+                    tris.Add(row0 + s);
+                    tris.Add(row1 + s + 1);
+                    tris.Add(row0 + s + 1);
+                }
+            }
+
+            _afterimageSilhouette = BuildMesh("VfxAfterimageSilhouette", verts, uvs, tris.ToArray());
+            return _afterimageSilhouette;
         }
 
         public static Texture2D GetSparkSpriteTexture()

@@ -10,6 +10,7 @@ Shader "RedHood/StorybookToonTextured"
         _RimStrength ("Rim Strength", Range(0, 1)) = 0.18
         _OutlineColor ("Outline Color", Color) = (0.10, 0.09, 0.15, 1)
         _OutlineWidth ("Outline Width", Range(0, 8)) = 2.0
+        [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 0
     }
 
     SubShader
@@ -21,7 +22,7 @@ Shader "RedHood/StorybookToonTextured"
         {
             Name "ForwardLit"
             Tags { "LightMode"="UniversalForward" }
-            Cull Back
+            Cull [_Cull]
 
             HLSLPROGRAM
             #pragma vertex vert
@@ -85,10 +86,11 @@ Shader "RedHood/StorybookToonTextured"
                 return OUT;
             }
 
-            half4 frag(Varyings IN) : SV_Target
+            half4 frag(Varyings IN, FRONT_FACE_TYPE frontFace : FRONT_FACE_SEMANTIC) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(IN);
                 half3 normalWS = NormalizeNormalPerPixel(IN.normalWS);
+                normalWS = IS_FRONT_VFACE(frontFace, normalWS, -normalWS);
                 half3 viewDirWS = SafeNormalize(GetWorldSpaceViewDir(IN.positionWS));
 
                 #if defined(_MAIN_LIGHT_SHADOWS_SCREEN)
@@ -171,7 +173,8 @@ Shader "RedHood/StorybookToonTextured"
                 UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
 
                 VertexPositionInputs posInputs = GetVertexPositionInputs(IN.positionOS.xyz);
-                float4 posCS = posInputs.positionCS;
+                float3 viewDirWS = SafeNormalize(GetWorldSpaceViewDir(posInputs.positionWS));
+                float4 posCS = TransformWorldToHClip(posInputs.positionWS - viewDirWS * 0.010);
                 float3 normalWS = TransformObjectToWorldNormal(IN.normalOS);
                 float3 normalCS = TransformWorldToHClipDir(normalWS);
 

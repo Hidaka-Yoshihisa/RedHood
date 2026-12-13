@@ -320,12 +320,18 @@ namespace RedHoodSurvivor
 
         public float ComputeFinalHitDamage(WolfEntity target, float baseDamage)
         {
+            return ComputeFinalHitDamage(target, baseDamage, out _);
+        }
+
+        public float ComputeFinalHitDamage(WolfEntity target, float baseDamage, out bool isCrit)
+        {
             float dmg = baseDamage;
             if (target != null && target.IsEliteOrBoss && _relics.Contains(RelicKind.RelicGiantSlayer))
             {
                 dmg *= 1.45f;
             }
-            if (Random.value < CritChance)
+            isCrit = Random.value < CritChance;
+            if (isCrit)
             {
                 dmg *= 2.0f;
             }
@@ -336,7 +342,7 @@ namespace RedHoodSurvivor
         {
             if (FeelAndVfxManager.Instance != null)
             {
-                FeelAndVfxManager.Instance.PlayShockwaveRing(pos, 0.4f, 3.6f, Palette.AccentDanger, Palette.VfxCoreWhite, 0.18f);
+                FeelAndVfxManager.Instance.PlayExecutionFeedback(pos);
             }
             if (EnemyManager.Instance == null) return;
             var wolves = EnemyManager.Instance.ActiveWolves;
@@ -364,13 +370,14 @@ namespace RedHoodSurvivor
             Vector3 center = primaryTarget.transform.position;
             if (FeelAndVfxManager.Instance != null)
             {
-                FeelAndVfxManager.Instance.PlayShockwaveRing(center, 0.5f, 5.2f, Palette.AccentHellfire, Palette.VfxCoreWhite, 0.16f);
+                FeelAndVfxManager.Instance.PlayShockwaveRing(center, 0.5f, 4.6f, Palette.AccentHellfire, Palette.VfxCoreWhite, 0.16f);
             }
 
             var wolves = EnemyManager.Instance.ActiveWolves;
             int chained = 0;
             float chainDmg = hitDmg * 0.55f;
-            float rSq = 5.4f * 5.4f;
+            float rSq = 5.6f * 5.6f;
+            Vector3 prevPos = center;
             for (int i = wolves.Count - 1; i >= 0 && chained < 3; i--)
             {
                 if (i >= wolves.Count) continue;
@@ -380,9 +387,20 @@ namespace RedHoodSurvivor
                 d.y = 0f;
                 if (d.sqrMagnitude <= rSq)
                 {
+                    Vector3 targetPos = w.transform.position;
+                    if (FeelAndVfxManager.Instance != null)
+                    {
+                        FeelAndVfxManager.Instance.PlayChainLightningArc(prevPos, targetPos, Palette.AccentHellfire);
+                    }
+                    prevPos = targetPos;
                     w.ApplyDamage(chainDmg, d.sqrMagnitude > 0.01f ? d.normalized : Vector3.forward, 3f);
                     chained++;
                 }
+            }
+
+            if (chained > 0 && SynthAudioManager.Instance != null)
+            {
+                SynthAudioManager.Instance.PlayLightning();
             }
         }
 
@@ -618,8 +636,8 @@ namespace RedHoodSurvivor
                 if (d <= range + w.HitRadius && (d < 1.0f || Vector3.Dot(delta.normalized, aim) > coneDot))
                 {
                     if (!hitAny) chainCenter = w.transform.position;
-                    float finalDmg = ComputeFinalHitDamage(w, dmg);
-                    w.ApplyDamage(finalDmg, aim, kb);
+                    float finalDmg = ComputeFinalHitDamage(w, dmg, out bool isCrit);
+                    w.ApplyDamage(finalDmg, aim, kb, true, isCrit);
                     TryProcChainLightning(w, finalDmg);
                     hitAny = true;
                 }
@@ -721,6 +739,10 @@ namespace RedHoodSurvivor
                 Vector3 target = origin + Quaternion.Euler(0f, i * (360f / bottles) + Random.Range(-25f, 25f), 0f) * Vector3.forward * Random.Range(3.5f, 7.8f);
                 var proj = _projPool.Get();
                 proj.SetupLobbedWine(origin, target, 0.52f, zoneR, tickDmg, duration, evo, SpawnHazardZone, ReleaseProj);
+                if (FeelAndVfxManager.Instance != null)
+                {
+                    FeelAndVfxManager.Instance.PlayLobLandingIndicator(target, zoneR, 0.52f, evo ? Palette.AccentHellfire : Palette.AccentWine);
+                }
             }
         }
 
@@ -790,7 +812,7 @@ namespace RedHoodSurvivor
                 proj.SetupLinear(ProjectileMode.SilverDagger, origin + dir * 0.65f, dir, speed, dmg, 4.5f * KnockbackMultiplier, 0.58f * AreaMultiplier, 1.5f, 0, evo, ReleaseProj, pierce);
             }
 
-            if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayWhip();
+            if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayBladeSlash();
         }
 
         void FireAppleBombs(bool awakened, bool evo)
@@ -811,6 +833,10 @@ namespace RedHoodSurvivor
                 Vector3 target = origin + Vector3.ClampMagnitude(baseAim, 8.5f) + offset;
                 var proj = _projPool.Get();
                 proj.SetupLobbedApple(origin, target, 0.46f, blastR, dmg, evo, OnAppleDetonated, ReleaseProj);
+                if (FeelAndVfxManager.Instance != null)
+                {
+                    FeelAndVfxManager.Instance.PlayLobLandingIndicator(target, blastR, 0.46f, evo ? Palette.AccentEvoGold : Palette.RedHoodPrimary);
+                }
             }
         }
 
@@ -867,6 +893,7 @@ namespace RedHoodSurvivor
                 float hitR = 1.05f * AreaMultiplier;
                 var wolves = EnemyManager.Instance.ActiveWolves;
 
+                bool roseHitAny = false;
                 for (int b = 0; b < bladeCount; b++)
                 {
                     Vector3 bPos = _roseBladeVisuals[b].position;
@@ -880,14 +907,16 @@ namespace RedHoodSurvivor
                         float lim = hitR + w.HitRadius;
                         if (d.sqrMagnitude <= lim * lim)
                         {
-                            float finalDmg = ComputeFinalHitDamage(w, dmg);
+                            float finalDmg = ComputeFinalHitDamage(w, dmg, out bool isCrit);
                             Vector3 push = (w.transform.position - transform.position);
                             push.y = 0f;
-                            w.ApplyDamage(finalDmg, push.sqrMagnitude > 0.01f ? push.normalized : Vector3.forward, 5.5f * KnockbackMultiplier);
+                            w.ApplyDamage(finalDmg, push.sqrMagnitude > 0.01f ? push.normalized : Vector3.forward, 5.5f * KnockbackMultiplier, true, isCrit);
                             TryProcChainLightning(w, finalDmg);
+                            roseHitAny = true;
                         }
                     }
                 }
+                if (roseHitAny && SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayBladeSlash();
             }
         }
 
@@ -914,8 +943,8 @@ namespace RedHoodSurvivor
                 if (delta.sqrMagnitude <= (radius + w.HitRadius) * (radius + w.HitRadius))
                 {
                     Vector3 pushDir = delta.sqrMagnitude > 0.001f ? delta.normalized : Vector3.forward;
-                    float finalDmg = ComputeFinalHitDamage(w, dmg);
-                    w.ApplyDamage(finalDmg, pushDir, kb);
+                    float finalDmg = ComputeFinalHitDamage(w, dmg, out bool isCrit);
+                    w.ApplyDamage(finalDmg, pushDir, kb, true, isCrit);
                     TryProcChainLightning(w, finalDmg);
                 }
             }
