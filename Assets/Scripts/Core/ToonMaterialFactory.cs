@@ -48,7 +48,7 @@ namespace RedHoodSurvivor
             return mat;
         }
 
-        public static Material CreateVfx(Color edgeColor, Color coreColor, int mode, float speed = 3.5f, float alpha = 0.92f)
+        public static Material CreateVfx(Color edgeColor, Color coreColor, int mode, float speed = 3.5f, float alpha = 0.92f, float hdrBoost = 2.65f, bool? additiveOverride = null)
         {
             Shader shader = Shader.Find("RedHood/StorybookVfx");
             if (shader == null)
@@ -56,6 +56,7 @@ namespace RedHoodSurvivor
                 Debug.LogError("Shader 'RedHood/StorybookVfx' missing.");
                 return CreateToon(edgeColor, 0f, 0.35f, coreColor * 0.8f);
             }
+            bool useAdditive = additiveOverride ?? (mode != 5 && mode != 7);
             var mat = new Material(shader);
             mat.SetColor("_BaseColor", edgeColor);
             mat.SetColor("_CoreColor", coreColor);
@@ -63,6 +64,49 @@ namespace RedHoodSurvivor
             mat.SetFloat("_Mode", mode);
             mat.SetFloat("_Speed", speed);
             mat.SetFloat("_Alpha", alpha);
+            mat.SetFloat("_HdrBoost", hdrBoost);
+            mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", (float)(useAdditive
+                ? UnityEngine.Rendering.BlendMode.One
+                : UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha));
+            return mat;
+        }
+
+        public static Material CreateDistortion(Color rimTint, Color coreTint, int shapeMode = 0, float strength = 0.044f, float speed = 4.6f, float alpha = 0.88f)
+        {
+            Shader shader = Shader.Find("RedHood/StorybookDistortion");
+            if (shader == null)
+            {
+                return CreateVfx(rimTint, coreTint, shapeMode == 0 ? 0 : 1, speed, alpha * 0.45f, 1.8f, true);
+            }
+            var mat = new Material(shader);
+            mat.SetColor("_BaseColor", rimTint);
+            mat.SetColor("_CoreColor", coreTint);
+            mat.SetFloat("_Progress", 0f);
+            mat.SetFloat("_ShapeMode", shapeMode);
+            mat.SetFloat("_DistortStrength", strength);
+            mat.SetFloat("_Speed", speed);
+            mat.SetFloat("_Alpha", alpha);
+            return mat;
+        }
+
+        public static Material CreateParticleMaterial(Texture2D tex, float hdrGain = 1.75f, bool additive = true)
+        {
+            Shader shader = Shader.Find("RedHood/StorybookParticleAdditive");
+            if (shader == null)
+            {
+                var fallback = new Material(Shader.Find("Sprites/Default"));
+                if (tex != null) fallback.mainTexture = tex;
+                return fallback;
+            }
+            var mat = new Material(shader);
+            if (tex != null) mat.SetTexture("_MainTex", tex);
+            mat.SetColor("_TintColor", Color.white);
+            mat.SetFloat("_HdrGain", hdrGain);
+            mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", (float)(additive
+                ? UnityEngine.Rendering.BlendMode.One
+                : UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha));
             return mat;
         }
 

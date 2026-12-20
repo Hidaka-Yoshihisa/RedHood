@@ -12,7 +12,13 @@ namespace RedHoodSurvivor
         HowlerShaman,
         GoldenTreasureWolf,
         GrannyMidBoss,
-        AlphaBoss
+        AlphaBoss,
+        BomberPup,
+        PackBannerLeader,
+        FrostHound,
+        ReaperWolf,
+        LumberBruteMidBoss,
+        TwinFangMidBoss
     }
 
     public sealed class WolfRig
@@ -49,6 +55,16 @@ namespace RedHoodSurvivor
         private static Material _cyanEyeMat;
         private static Material _fangMat;
         private static Material _telegraphMat;
+        private static Material _frostTelegraphMat;
+        private static Material _bomberCoatMat;
+        private static Material _kegMat;
+        private static Material _fuseGlowMat;
+        private static Material _bannerCoatMat;
+        private static Material _frostCoatMat;
+        private static Material _frostCrystalMat;
+        private static Material _reaperCoatMat;
+        private static Material _reaperBladeMat;
+        private static Material _timberWoodMat;
 
         static void EnsureMaterials()
         {
@@ -71,6 +87,16 @@ namespace RedHoodSurvivor
             _cyanEyeMat = ToonMaterialFactory.CreateToon(Palette.AccentMikiri, 1.0f, 0.5f, Palette.AccentMikiri * 1.4f);
             _fangMat = ToonMaterialFactory.CreateToon(Palette.WolfFang, 1.2f, 0.2f);
             _telegraphMat = ToonMaterialFactory.CreateVfx(Palette.AccentDanger, Palette.VfxCoreWhite, 5, 4.5f, 0.72f);
+            _frostTelegraphMat = ToonMaterialFactory.CreateVfx(Palette.AccentMikiri, Palette.VfxCoreWhite, 5, 5.2f, 0.78f);
+            _bomberCoatMat = ToonMaterialFactory.CreateToon(new Color(0.32f, 0.24f, 0.22f), 1.9f, 0.20f);
+            _kegMat = ToonMaterialFactory.CreateToon(Palette.RedHoodPrimary, 1.8f, 0.32f, Palette.AccentDanger * 0.42f);
+            _fuseGlowMat = ToonMaterialFactory.CreateToon(Palette.AccentEvoGold, 1.2f, 0.6f, Palette.AccentEvoGold * 1.9f);
+            _bannerCoatMat = ToonMaterialFactory.CreateToon(new Color(0.38f, 0.22f, 0.26f), 2.2f, 0.24f);
+            _frostCoatMat = ToonMaterialFactory.CreateToon(new Color(0.66f, 0.86f, 0.96f), 2.0f, 0.36f, Palette.AccentMikiri * 0.18f);
+            _frostCrystalMat = ToonMaterialFactory.CreateToon(Palette.AccentMikiri, 1.6f, 0.55f, Palette.AccentMikiri * 0.85f);
+            _reaperCoatMat = ToonMaterialFactory.CreateToon(new Color(0.14f, 0.10f, 0.20f), 2.2f, 0.30f);
+            _reaperBladeMat = ToonMaterialFactory.CreateToon(new Color(0.86f, 0.90f, 0.96f), 1.6f, 0.52f, Palette.AccentDanger * 0.35f);
+            _timberWoodMat = ToonMaterialFactory.CreateToon(new Color(0.46f, 0.29f, 0.17f), 2.2f, 0.16f);
         }
 
         public static float GetScaleForKind(WolfKind kind)
@@ -78,12 +104,18 @@ namespace RedHoodSurvivor
             return kind switch
             {
                 WolfKind.SwarmPup => 0.68f,
+                WolfKind.BomberPup => 0.78f,
                 WolfKind.Lunge => 1.05f,
-                WolfKind.ArmoredBrute => 1.38f,
-                WolfKind.ShadowStalker => 0.98f,
+                WolfKind.FrostHound => 1.08f,
+                WolfKind.ReaperWolf => 1.12f,
                 WolfKind.HowlerShaman => 1.14f,
                 WolfKind.GoldenTreasureWolf => 1.18f,
+                WolfKind.PackBannerLeader => 1.22f,
+                WolfKind.ArmoredBrute => 1.38f,
+                WolfKind.ShadowStalker => 0.98f,
+                WolfKind.TwinFangMidBoss => 1.82f,
                 WolfKind.GrannyMidBoss => 2.15f,
+                WolfKind.LumberBruteMidBoss => 2.25f,
                 WolfKind.AlphaBoss => 2.85f,
                 _ => 0.90f
             };
@@ -98,17 +130,23 @@ namespace RedHoodSurvivor
             Material coatMat = kind switch
             {
                 WolfKind.SwarmPup => _pupMat,
+                WolfKind.BomberPup => _bomberCoatMat,
                 WolfKind.Lunge => _lungeMat,
                 WolfKind.ArmoredBrute => _bruteCoatMat,
+                WolfKind.LumberBruteMidBoss => _bruteCoatMat,
                 WolfKind.ShadowStalker => _shadowCoatMat,
                 WolfKind.HowlerShaman => _shamanCoatMat,
+                WolfKind.TwinFangMidBoss => _shamanCoatMat,
+                WolfKind.PackBannerLeader => _bannerCoatMat,
+                WolfKind.FrostHound => _frostCoatMat,
+                WolfKind.ReaperWolf => _reaperCoatMat,
                 WolfKind.GoldenTreasureWolf => _goldCoatMat,
                 WolfKind.GrannyMidBoss => _bossMat,
                 WolfKind.AlphaBoss => _bossMat,
                 _ => _hungryMat
             };
 
-            Material eyeUsed = (kind == WolfKind.ShadowStalker || kind == WolfKind.HowlerShaman) ? _cyanEyeMat : _eyeMat;
+            Material eyeUsed = (kind == WolfKind.ShadowStalker || kind == WolfKind.HowlerShaman || kind == WolfKind.FrostHound) ? _cyanEyeMat : _eyeMat;
 
             var bodyPivot = new GameObject("WolfBody").transform;
             bodyPivot.SetParent(parent, false);
@@ -172,6 +210,49 @@ namespace RedHoodSurvivor
                 case WolfKind.AlphaBoss:
                     CreateMeshPart("AlphaMane", ProceduralCharMeshes.GetAlphaManeMesh(), bodyPivot, new Vector3(0f, 0.15f, 0.24f), new Vector3(72f, 0f, 0f), Vector3.one, _scarfMat);
                     break;
+
+                case WolfKind.BomberPup:
+                    CreatePart("PowderKeg", PrimitiveType.Cylinder, bodyPivot, new Vector3(0f, 0.29f, -0.02f), new Vector3(0f, 0f, 90f), new Vector3(0.34f, 0.24f, 0.34f), _kegMat);
+                    CreatePart("KegBandL", PrimitiveType.Cylinder, bodyPivot, new Vector3(-0.14f, 0.29f, -0.02f), new Vector3(0f, 0f, 90f), new Vector3(0.36f, 0.03f, 0.36f), _ironArmorMat);
+                    CreatePart("KegBandR", PrimitiveType.Cylinder, bodyPivot, new Vector3(0.14f, 0.29f, -0.02f), new Vector3(0f, 0f, 90f), new Vector3(0.36f, 0.03f, 0.36f), _ironArmorMat);
+                    CreatePart("KegFuseSpark", PrimitiveType.Sphere, bodyPivot, new Vector3(0f, 0.50f, -0.02f), Vector3.zero, new Vector3(0.16f, 0.16f, 0.16f), _fuseGlowMat);
+                    break;
+
+                case WolfKind.PackBannerLeader:
+                    CreateMeshPart("LeaderMane", ProceduralCharMeshes.GetAlphaManeMesh(), bodyPivot, new Vector3(0f, 0.14f, 0.24f), new Vector3(72f, 0f, 0f), Vector3.one * 0.88f, _goldCoatMat);
+                    CreatePart("BannerPole", PrimitiveType.Cylinder, bodyPivot, new Vector3(0f, 0.68f, -0.08f), new Vector3(-6f, 0f, 0f), new Vector3(0.045f, 0.58f, 0.045f), _timberWoodMat);
+                    CreatePart("WarBanner", PrimitiveType.Cube, bodyPivot, new Vector3(0f, 0.94f, -0.28f), new Vector3(-6f, 0f, 0f), new Vector3(0.04f, 0.42f, 0.38f), _scarfMat);
+                    CreatePart("BannerCrest", PrimitiveType.Cube, bodyPivot, new Vector3(0f, 0.94f, -0.28f), new Vector3(-6f, 0f, 45f), new Vector3(0.055f, 0.18f, 0.18f), _goldCoatMat);
+                    break;
+
+                case WolfKind.FrostHound:
+                    CreatePart("IceHornL", PrimitiveType.Cube, head, new Vector3(-0.11f, 0.22f, 0.02f), new Vector3(-24f, 0f, 24f), new Vector3(0.06f, 0.24f, 0.08f), _frostCrystalMat);
+                    CreatePart("IceHornR", PrimitiveType.Cube, head, new Vector3(0.11f, 0.22f, 0.02f), new Vector3(-24f, 0f, -24f), new Vector3(0.06f, 0.24f, 0.08f), _frostCrystalMat);
+                    CreatePart("IceSpine1", PrimitiveType.Cube, bodyPivot, new Vector3(0f, 0.26f, 0.14f), new Vector3(-18f, 0f, 0f), new Vector3(0.08f, 0.26f, 0.12f), _frostCrystalMat);
+                    CreatePart("IceSpine2", PrimitiveType.Cube, bodyPivot, new Vector3(0f, 0.24f, -0.08f), new Vector3(-26f, 0f, 0f), new Vector3(0.07f, 0.24f, 0.11f), _frostCrystalMat);
+                    CreatePart("IceSpine3", PrimitiveType.Cube, bodyPivot, new Vector3(0f, 0.20f, -0.28f), new Vector3(-34f, 0f, 0f), new Vector3(0.06f, 0.20f, 0.10f), _frostCrystalMat);
+                    break;
+
+                case WolfKind.ReaperWolf:
+                    CreateMeshPart("ReaperHood", ProceduralCharMeshes.GetGrannyBonnetMesh(), head, new Vector3(0f, 0.13f, -0.04f), new Vector3(-10f, 0f, 0f), Vector3.one * 0.96f, _scarfMat);
+                    CreatePart("ReaperScytheL", PrimitiveType.Cube, bodyPivot, new Vector3(-0.26f, 0.26f, 0.04f), new Vector3(18f, -24f, 42f), new Vector3(0.04f, 0.48f, 0.14f), _reaperBladeMat);
+                    CreatePart("ReaperScytheR", PrimitiveType.Cube, bodyPivot, new Vector3(0.26f, 0.26f, 0.04f), new Vector3(18f, 24f, -42f), new Vector3(0.04f, 0.48f, 0.14f), _reaperBladeMat);
+                    break;
+
+                case WolfKind.LumberBruteMidBoss:
+                    CreatePart("IronHelm", PrimitiveType.Sphere, head, new Vector3(0f, 0.12f, 0.02f), Vector3.zero, new Vector3(0.38f, 0.24f, 0.40f), _ironArmorMat);
+                    CreatePart("TimberLogL", PrimitiveType.Cylinder, bodyPivot, new Vector3(-0.30f, 0.20f, 0.16f), new Vector3(90f, 0f, 0f), new Vector3(0.24f, 0.28f, 0.24f), _timberWoodMat);
+                    CreatePart("TimberLogR", PrimitiveType.Cylinder, bodyPivot, new Vector3(0.30f, 0.20f, 0.16f), new Vector3(90f, 0f, 0f), new Vector3(0.24f, 0.28f, 0.24f), _timberWoodMat);
+                    CreatePart("GreatAxeShaft", PrimitiveType.Cylinder, bodyPivot, new Vector3(0f, 0.42f, -0.06f), new Vector3(22f, 0f, 0f), new Vector3(0.06f, 0.44f, 0.06f), _timberWoodMat);
+                    CreatePart("GreatAxeBladeL", PrimitiveType.Cube, bodyPivot, new Vector3(-0.20f, 0.66f, 0.06f), new Vector3(22f, 0f, 12f), new Vector3(0.34f, 0.26f, 0.05f), _ironArmorMat);
+                    CreatePart("GreatAxeBladeR", PrimitiveType.Cube, bodyPivot, new Vector3(0.20f, 0.66f, 0.06f), new Vector3(22f, 0f, -12f), new Vector3(0.34f, 0.26f, 0.05f), _ironArmorMat);
+                    break;
+
+                case WolfKind.TwinFangMidBoss:
+                    CreateMeshPart("TwinMane", ProceduralCharMeshes.GetAlphaManeMesh(), bodyPivot, new Vector3(0f, 0.15f, 0.24f), new Vector3(72f, 0f, 0f), Vector3.one * 0.95f, _scarfMat);
+                    CreatePart("TwinFangBladeL", PrimitiveType.Cube, head, new Vector3(-0.18f, -0.02f, 0.18f), new Vector3(8f, -22f, 14f), new Vector3(0.04f, 0.10f, 0.34f), _reaperBladeMat);
+                    CreatePart("TwinFangBladeR", PrimitiveType.Cube, head, new Vector3(0.18f, -0.02f, 0.18f), new Vector3(8f, 22f, -14f), new Vector3(0.04f, 0.10f, 0.34f), _reaperBladeMat);
+                    break;
             }
 
             rig.Legs = new Transform[4];
@@ -190,7 +271,7 @@ namespace RedHoodSurvivor
             var teleFilter = teleGo.AddComponent<MeshFilter>();
             teleFilter.sharedMesh = ProceduralVfxMeshes.GetTelegraphQuad();
             var teleRend = teleGo.AddComponent<MeshRenderer>();
-            teleRend.sharedMaterial = _telegraphMat;
+            teleRend.sharedMaterial = kind == WolfKind.FrostHound ? _frostTelegraphMat : _telegraphMat;
             teleRend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             teleRend.receiveShadows = false;
             teleGo.SetActive(false);

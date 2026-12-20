@@ -262,7 +262,8 @@ namespace RedHoodSurvivor
                 }
                 if (activeAwakened)
                 {
-                    float pulse = 1.15f + Mathf.Sin(Time.time * 10f) * 0.14f;
+                    float beat = SynthAudioManager.Instance != null ? SynthAudioManager.Instance.BeatPulse : 0f;
+                    float pulse = 1.12f + beat * 0.22f + Mathf.Sin(Time.time * 8f) * 0.05f;
                     _rig.AuraRing.localScale = new Vector3(pulse, 1f, pulse);
                     _rig.AuraRing.Rotate(Vector3.up, 180f * dt);
                 }

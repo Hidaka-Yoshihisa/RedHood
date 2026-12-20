@@ -118,6 +118,8 @@ namespace RedHoodSurvivor
             var anim = player.GetComponent<RedHoodAnimator>();
             if (anim != null) anim.TriggerPop(1.22f, 0.14f);
 
+            AutoAttackController.ActiveInstance?.NotifyPickupForRelics();
+
             if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayPickup();
             _releaseCallback?.Invoke(this);
         }

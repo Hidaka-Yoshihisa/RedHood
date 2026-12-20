@@ -36,13 +36,16 @@ namespace RedHoodSurvivor.Editor
             }
             QualitySettings.SetQualityLevel(targetTier, true);
 
-            // Ensure HDR is enabled on active URP asset
+            // Ensure HDR & Camera Opaque Texture (for slash/shockwave screen distortion) are enabled on URP assets
             var urpAsset = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
             if (urpAsset != null)
             {
-                urpAsset.supportsHDR = true;
-                urpAsset.shadowDistance = 65f;
-                EditorUtility.SetDirty(urpAsset);
+                ConfigureUrpAssetForFantasyVfx(urpAsset);
+            }
+            foreach (string guid in AssetDatabase.FindAssets("t:UniversalRenderPipelineAsset", new[] { "Assets/Settings" }))
+            {
+                var asset = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(AssetDatabase.GUIDToAssetPath(guid));
+                if (asset != null) ConfigureUrpAssetForFantasyVfx(asset);
             }
 
             // 3. Open or create MainGame scene
@@ -136,12 +139,18 @@ namespace RedHoodSurvivor.Editor
             if (!profile.TryGet<Bloom>(out var bloom))
                 bloom = profile.Add<Bloom>(true);
             bloom.threshold.overrideState = true;
-            bloom.threshold.value = 1.1f;
+            bloom.threshold.value = 0.96f;
             bloom.intensity.overrideState = true;
-            bloom.intensity.value = 0.35f;
+            bloom.intensity.value = 0.54f;
             bloom.scatter.overrideState = true;
-            bloom.scatter.value = 0.65f;
+            bloom.scatter.value = 0.72f;
             EnsureSubAsset(bloom, profile);
+
+            if (!profile.TryGet<ChromaticAberration>(out var chromatic))
+                chromatic = profile.Add<ChromaticAberration>(true);
+            chromatic.intensity.overrideState = true;
+            chromatic.intensity.value = 0f;
+            EnsureSubAsset(chromatic, profile);
 
             if (!profile.TryGet<Vignette>(out var vignette))
                 vignette = profile.Add<Vignette>(true);
@@ -173,6 +182,8 @@ namespace RedHoodSurvivor.Editor
             globalVol.priority = 1f;
             globalVol.sharedProfile = profile;
 
+            string shaderReg = EnsureShadersIncluded.RegisterCustomShaders();
+
             AssetDatabase.SaveAssets();
             EditorSceneManager.SaveScene(scene, ScenePath);
 
@@ -182,7 +193,15 @@ namespace RedHoodSurvivor.Editor
                 new EditorBuildSettingsScene(ScenePath, true)
             };
 
-            return $"Baseline OK | Tier={QualitySettings.GetQualityLevel()} ({names[QualitySettings.GetQualityLevel()]}) | HDR={urpAsset?.supportsHDR} | PostProc={camData.renderPostProcessing} | Volume={globalVol.sharedProfile != null} | VolOverrides={profile.components.Count} | RP={GraphicsSettings.currentRenderPipeline != null}";
+            return $"Baseline OK | {shaderReg} | Tier={QualitySettings.GetQualityLevel()} ({names[QualitySettings.GetQualityLevel()]}) | HDR={urpAsset?.supportsHDR} | OpaqueTex={urpAsset?.supportsCameraOpaqueTexture} | PostProc={camData.renderPostProcessing} | Volume={globalVol.sharedProfile != null} | VolOverrides={profile.components.Count}";
+        }
+
+        static void ConfigureUrpAssetForFantasyVfx(UniversalRenderPipelineAsset asset)
+        {
+            asset.supportsHDR = true;
+            asset.supportsCameraOpaqueTexture = true;
+            asset.shadowDistance = 65f;
+            EditorUtility.SetDirty(asset);
         }
 
         static void EnsureSubAsset(VolumeComponent comp, VolumeProfile profile)

@@ -64,10 +64,11 @@ namespace RedHoodSurvivor
 
                 Vector3 right = Vector3.Cross(Vector3.up, lungeDir);
                 float perpDist = Mathf.Abs(Vector3.Dot(fromStart, right));
-                float hitRadius = w.HitRadius + 0.45f;
+                float hitRadius = w.EffectiveLungeHitRadius + 0.45f;
                 if (perpDist <= hitRadius) continue;
 
-                bool dodgedTelegraph = w.PlayerWasInTelegraph && perpDist <= hitRadius + grazeBand * 2.2f;
+                float teleHalf = Mathf.Max(hitRadius, w.TelegraphHalfWidth + 0.45f);
+                bool dodgedTelegraph = w.PlayerWasInTelegraph && perpDist <= teleHalf + grazeBand * 2.2f;
                 bool activeCloseGraze = _player != null && _player.Velocity.sqrMagnitude > 0.25f && perpDist <= hitRadius + grazeBand;
 
                 if (dodgedTelegraph || activeCloseGraze)
@@ -98,7 +99,7 @@ namespace RedHoodSurvivor
                         Vector3 push = delta.sqrMagnitude > 0.001f ? delta.normalized : Vector3.forward;
                         bool isCrit = false;
                         float finalDmg = _combat != null ? _combat.ComputeFinalHitDamage(w, dmg, out isCrit) : dmg;
-                        w.ApplyDamage(finalDmg, push, 16f, true, isCrit);
+                        w.ApplyDamage(finalDmg, push, 16f, true, isCrit, DamageSourceId.MikiriCounter);
                     }
                 }
             }

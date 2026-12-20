@@ -10,6 +10,7 @@ namespace RedHoodSurvivor
     {
         private static Sprite _whiteSolid;
         private static Sprite _roundedPanel;
+        private static Sprite _focusOutline;
         private static Sprite _vignetteOverlay;
         private static Sprite _fistIcon;
         private static Sprite _hoodIcon;
@@ -48,6 +49,50 @@ namespace RedHoodSurvivor
             tex.Apply();
             _roundedPanel = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(radius, radius, radius, radius));
             return _roundedPanel;
+        }
+
+        /// <summary>
+        /// Crisp 9-sliced rounded outline ring with transparent interior for keyboard/gamepad focus highlights.
+        /// </summary>
+        public static Sprite FocusOutline()
+        {
+            if (_focusOutline != null) return _focusOutline;
+            const int size = 48;
+            const int radius = 10;
+            const float thickness = 4.5f;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.filterMode = FilterMode.Bilinear;
+            tex.wrapMode = TextureWrapMode.Clamp;
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = x < radius ? radius - x : (x >= size - radius ? x - (size - radius - 1) : 0f);
+                    float dy = y < radius ? radius - y : (y >= size - radius ? y - (size - radius - 1) : 0f);
+                    float outerD = Mathf.Sqrt(dx * dx + dy * dy);
+                    bool inOuter = outerD <= radius;
+
+                    int innerPad = Mathf.RoundToInt(thickness);
+                    int iSize = size - innerPad * 2;
+                    int ix = x - innerPad;
+                    int iy = y - innerPad;
+                    float iRad = Mathf.Max(2f, radius - thickness);
+                    bool inInner = false;
+                    if (ix >= 0 && ix < iSize && iy >= 0 && iy < iSize)
+                    {
+                        float idx = ix < iRad ? iRad - ix : (ix >= iSize - iRad ? ix - (iSize - iRad - 1) : 0f);
+                        float idy = iy < iRad ? iRad - iy : (iy >= iSize - iRad ? iy - (iSize - iRad - 1) : 0f);
+                        inInner = Mathf.Sqrt(idx * idx + idy * idy) <= iRad;
+                    }
+
+                    float alpha = (inOuter && !inInner) ? 1f : 0f;
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+                }
+            }
+            tex.Apply();
+            _focusOutline = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(radius + 2, radius + 2, radius + 2, radius + 2));
+            return _focusOutline;
         }
 
         /// <summary>

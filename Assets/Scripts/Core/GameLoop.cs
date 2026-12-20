@@ -194,6 +194,7 @@ namespace RedHoodSurvivor
                 : DifficultyMode.Normal;
 
             ResetCounters();
+            CombatDamageTracker.Reset();
 
             var player = FindAnyObjectByType<RedHoodController>();
             if (player != null)
@@ -559,6 +560,7 @@ namespace RedHoodSurvivor
 
             var freshPool = new List<UpgradeOption>();
             var fallbackPool = new List<UpgradeOption>();
+            var passivePartners = new List<UpgradeMeta>(3);
 
             foreach (var meta in WeaponDatabase.AllMetas())
             {
@@ -573,11 +575,52 @@ namespace RedHoodSurvivor
                     if (!meta.IsWeapon && ownedPassives >= WeaponDatabase.MaxPassiveSlots) continue;
                 }
 
-                var partner = WeaponDatabase.Get(meta.SynergyPartner);
-                bool hasPartner = combat != null && combat.GetLevel(meta.SynergyPartner) > 0;
-                string hint = weaponsOnly
-                    ? $"進化ペア：＋ {partner.Name}  →  {meta.EvolvedName}"
-                    : (hasPartner ? $"シナジー成立！（＋ {partner.Name}）" : $"進化条件：＋ {partner.Name}");
+                bool hasPartner = false;
+                string hint;
+                if (meta.IsWeapon)
+                {
+                    var partner = WeaponDatabase.Get(meta.SynergyPartner);
+                    hasPartner = combat != null && combat.GetLevel(meta.SynergyPartner) > 0;
+                    hint = weaponsOnly
+                        ? $"進化ペア：＋ {partner.Name}  →  {meta.EvolvedName}"
+                        : (hasPartner ? $"シナジー成立！（＋ {partner.Name}）" : $"進化条件：＋ {partner.Name}");
+                }
+                else
+                {
+                    WeaponDatabase.GetPartnerWeaponsForPassive(meta.Kind, passivePartners);
+                    string ownedNames = "";
+                    string allNames = "";
+                    for (int p = 0; p < passivePartners.Count; p++)
+                    {
+                        var pw = passivePartners[p];
+                        string label = passivePartners.Count > 1 ? pw.Name : pw.Name;
+                        if (allNames.Length > 0) allNames += "／";
+                        allNames += label;
+
+                        if (combat != null && combat.GetLevel(pw.Kind) > 0 && !combat.IsEvolved(pw.Kind))
+                        {
+                            hasPartner = true;
+                            if (ownedNames.Length > 0) ownedNames += "／";
+                            ownedNames += pw.Name;
+                        }
+                    }
+                    if (!hasPartner && combat != null)
+                    {
+                        for (int p = 0; p < passivePartners.Count; p++)
+                        {
+                            var pw = passivePartners[p];
+                            if (combat.GetLevel(pw.Kind) > 0)
+                            {
+                                hasPartner = true;
+                                if (ownedNames.Length > 0) ownedNames += "／";
+                                ownedNames += pw.Name;
+                            }
+                        }
+                    }
+                    hint = hasPartner
+                        ? $"シナジー成立！（＋ {ownedNames}）"
+                        : $"進化条件：＋ {allNames}";
+                }
 
                 var opt = new UpgradeOption
                 {

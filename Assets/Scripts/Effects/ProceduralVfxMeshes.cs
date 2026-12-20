@@ -11,21 +11,91 @@ namespace RedHoodSurvivor
         private static Mesh _crescentArc;
         private static Mesh _hollowRing;
         private static Mesh _tornadoCone;
+        private static Mesh _impactCrown;
         private static Mesh _energyLance;
         private static Mesh _softDisc;
         private static Mesh _telegraphQuad;
         private static Mesh _afterimageSilhouette;
         private static Texture2D _sparkSprite;
+        private static Texture2D _fantasyStarTex;
+        private static Texture2D _streakTex;
+        private static Texture2D _softSmokeTex;
 
+        /// <summary>
+        /// True 3D volumetric double-beveled crescent slash mesh (3-row cross-section with raised spine crest).
+        /// </summary>
         public static Mesh GetCrescentArc()
         {
             if (_crescentArc != null) return _crescentArc;
 
-            const int segs = 28;
-            float startDeg = -74f;
-            float endDeg = 74f;
-            float rIn = 0.42f;
-            float rOut = 1.0f;
+            const int segs = 34;
+            float startDeg = -82f;
+            float endDeg = 82f;
+            float rIn = 0.38f;
+            float rOut = 1.04f;
+
+            var verts = new Vector3[(segs + 1) * 3];
+            var uvs = new Vector2[(segs + 1) * 3];
+            var tris = new List<int>(segs * 12);
+
+            for (int i = 0; i <= segs; i++)
+            {
+                float u = (float)i / segs;
+                float ang = Mathf.Lerp(startDeg, endDeg, u) * Mathf.Deg2Rad;
+                float taper = Mathf.Max(0f, Mathf.Sin(u * Mathf.PI));
+                float localIn = Mathf.Lerp(0.86f, rIn, taper);
+                float localOut = Mathf.Lerp(0.91f, rOut, Mathf.Pow(taper, 0.32f));
+                float localSpine = Mathf.Lerp(localIn, localOut, 0.74f);
+                float spineY = taper * 0.18f;
+
+                float sinA = Mathf.Sin(ang);
+                float cosA = Mathf.Cos(ang);
+
+                int vBase = i * 3;
+                verts[vBase]     = new Vector3(sinA * localIn, -0.02f * taper, cosA * localIn);
+                verts[vBase + 1] = new Vector3(sinA * localSpine, spineY, cosA * localSpine);
+                verts[vBase + 2] = new Vector3(sinA * localOut, 0.03f * taper, cosA * localOut);
+
+                uvs[vBase]     = new Vector2(u, 0f);
+                uvs[vBase + 1] = new Vector2(u, 0.72f);
+                uvs[vBase + 2] = new Vector2(u, 1f);
+
+                if (i < segs)
+                {
+                    int b0 = i * 3;
+                    int b1 = (i + 1) * 3;
+                    // Inner bevel strip (row 0 -> row 1)
+                    tris.Add(b0);
+                    tris.Add(b0 + 1);
+                    tris.Add(b1 + 1);
+                    tris.Add(b0);
+                    tris.Add(b1 + 1);
+                    tris.Add(b1);
+                    // Outer cutting bevel strip (row 1 -> row 2)
+                    tris.Add(b0 + 1);
+                    tris.Add(b0 + 2);
+                    tris.Add(b1 + 2);
+                    tris.Add(b0 + 1);
+                    tris.Add(b1 + 2);
+                    tris.Add(b1 + 1);
+                }
+            }
+
+            _crescentArc = BuildMesh("VfxCrescentArc3D", verts, uvs, tris.ToArray());
+            return _crescentArc;
+        }
+
+        /// <summary>
+        /// 3D flared open-ended cylinder crown mesh for rising fantasy shockwaves and flame-pillar bases.
+        /// </summary>
+        public static Mesh GetImpactCrownMesh()
+        {
+            if (_impactCrown != null) return _impactCrown;
+
+            const int segs = 32;
+            const float rBottom = 0.56f;
+            const float rTop = 1.04f;
+            const float height = 0.90f;
 
             var verts = new Vector3[(segs + 1) * 2];
             var uvs = new Vector2[(segs + 1) * 2];
@@ -34,20 +104,14 @@ namespace RedHoodSurvivor
             for (int i = 0; i <= segs; i++)
             {
                 float u = (float)i / segs;
-                float ang = Mathf.Lerp(startDeg, endDeg, u) * Mathf.Deg2Rad;
-                // Crescent tapers at tips
-                float taper = Mathf.Max(0f, Mathf.Sin(u * Mathf.PI));
-                float localIn = Mathf.Lerp(0.84f, rIn, taper);
-                float localOut = Mathf.Lerp(0.88f, rOut, Mathf.Pow(taper, 0.35f));
-                float archY = taper * 0.12f;
+                float ang = u * Mathf.PI * 2f;
+                float c = Mathf.Cos(ang);
+                float s = Mathf.Sin(ang);
 
-                float sinA = Mathf.Sin(ang);
-                float cosA = Mathf.Cos(ang);
-
-                verts[i * 2] = new Vector3(sinA * localIn, archY, cosA * localIn);
-                verts[i * 2 + 1] = new Vector3(sinA * localOut, archY + 0.04f, cosA * localOut);
-                uvs[i * 2] = new Vector2(u, 0f);
-                uvs[i * 2 + 1] = new Vector2(u, 1f);
+                verts[i * 2]     = new Vector3(c * rBottom, 0.02f, s * rBottom);
+                verts[i * 2 + 1] = new Vector3(c * rTop, height, s * rTop);
+                uvs[i * 2]       = new Vector2(u, 0f);
+                uvs[i * 2 + 1]   = new Vector2(u, 1f);
 
                 if (i < segs)
                 {
@@ -61,8 +125,8 @@ namespace RedHoodSurvivor
                 }
             }
 
-            _crescentArc = BuildMesh("VfxCrescentArc", verts, uvs, tris.ToArray());
-            return _crescentArc;
+            _impactCrown = BuildMesh("VfxImpactCrown3D", verts, uvs, tris.ToArray());
+            return _impactCrown;
         }
 
         public static Mesh GetHollowRing()
@@ -330,6 +394,111 @@ namespace RedHoodSurvivor
             tex.Apply();
             _sparkSprite = tex;
             return _sparkSprite;
+        }
+
+        /// <summary>
+        /// Crisp 128x128 4-point fantasy diamond starlight (✦) with diagonal micro-rays and soft halo.
+        /// </summary>
+        public static Texture2D GetFantasyStarTexture()
+        {
+            if (_fantasyStarTex != null) return _fantasyStarTex;
+
+            const int size = 128;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.filterMode = FilterMode.Bilinear;
+
+            float half = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x - half) / half;
+                    float ny = (y - half) / half;
+                    float d = Mathf.Sqrt(nx * nx + ny * ny);
+                    float radialMask = Mathf.Clamp01(1f - d);
+
+                    float core = Mathf.Pow(radialMask, 2.8f);
+                    float rayH = Mathf.Pow(Mathf.Clamp01(1f - Mathf.Abs(ny) * 8.5f), 1.5f) * Mathf.Pow(Mathf.Clamp01(1f - Mathf.Abs(nx)), 1.35f);
+                    float rayV = Mathf.Pow(Mathf.Clamp01(1f - Mathf.Abs(nx) * 8.5f), 1.5f) * Mathf.Pow(Mathf.Clamp01(1f - Mathf.Abs(ny)), 1.35f);
+
+                    // 45-degree subtle secondary diamond rays
+                    float dx = (nx + ny) * 0.7071f;
+                    float dy = (nx - ny) * 0.7071f;
+                    float diagA = Mathf.Pow(Mathf.Clamp01(1f - Mathf.Abs(dy) * 12f), 1.8f) * Mathf.Pow(Mathf.Clamp01(1f - Mathf.Abs(dx) * 1.6f), 2.0f) * 0.45f;
+                    float diagB = Mathf.Pow(Mathf.Clamp01(1f - Mathf.Abs(dx) * 12f), 1.8f) * Mathf.Pow(Mathf.Clamp01(1f - Mathf.Abs(dy) * 1.6f), 2.0f) * 0.45f;
+
+                    float alpha = Mathf.Clamp01(core + rayH + rayV + diagA + diagB) * Mathf.SmoothStep(0f, 0.14f, radialMask);
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+                }
+            }
+            tex.Apply();
+            _fantasyStarTex = tex;
+            return _fantasyStarTex;
+        }
+
+        /// <summary>
+        /// Tapered 128x32 needle light-spark texture for velocity-stretched directional slash/hit sparks.
+        /// </summary>
+        public static Texture2D GetStreakTexture()
+        {
+            if (_streakTex != null) return _streakTex;
+
+            const int w = 128;
+            const int h = 32;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.filterMode = FilterMode.Bilinear;
+
+            for (int y = 0; y < h; y++)
+            {
+                float ny = ((y - (h - 1) * 0.5f) / ((h - 1) * 0.5f));
+                float across = Mathf.Pow(Mathf.Clamp01(1f - Mathf.Abs(ny)), 2.2f);
+                for (int x = 0; x < w; x++)
+                {
+                    float u = (float)x / (w - 1);
+                    // Asymmetric comet profile: bright head around u=0.72, silky tail toward u=0, clean taper at u=1
+                    float along = u < 0.72f
+                        ? Mathf.Pow(Mathf.Clamp01(u / 0.72f), 1.35f)
+                        : Mathf.Pow(Mathf.Clamp01((1f - u) / 0.28f), 1.45f);
+                    float alpha = Mathf.Clamp01(across * along);
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+                }
+            }
+            tex.Apply();
+            _streakTex = tex;
+            return _streakTex;
+        }
+
+        /// <summary>
+        /// Soft 64x64 cloud wisp texture for billowing ground dust and impact mist.
+        /// </summary>
+        public static Texture2D GetSoftSmokeTexture()
+        {
+            if (_softSmokeTex != null) return _softSmokeTex;
+
+            const int size = 64;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.filterMode = FilterMode.Bilinear;
+
+            float half = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x - half) / half;
+                    float ny = (y - half) / half;
+                    float d = Mathf.Sqrt(nx * nx + ny * ny);
+                    float lobe = 0.85f + 0.15f * Mathf.Sin(Mathf.Atan2(ny, nx) * 3f + d * 4f);
+                    float falloff = Mathf.SmoothStep(0.94f, 0.12f, d / lobe);
+                    float alpha = falloff * falloff * 0.78f;
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+                }
+            }
+            tex.Apply();
+            _softSmokeTex = tex;
+            return _softSmokeTex;
         }
 
         static Mesh BuildMesh(string name, Vector3[] verts, Vector2[] uvs, int[] tris)

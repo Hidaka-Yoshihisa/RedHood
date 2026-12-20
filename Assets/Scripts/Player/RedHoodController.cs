@@ -33,8 +33,10 @@ namespace RedHoodSurvivor
         private float _iframeTimer;
         private float _regenAccum;
         private float _baseMaxHp;
+        private float _gluttonBonusMaxHp;
         private RedHoodAnimator _animator;
         private AutoAttackController _combat;
+        private GrazeCounterSystem _graze;
         private int _pickupCount;
 
         void Awake()
@@ -52,6 +54,7 @@ namespace RedHoodSurvivor
 
             _animator = GetComponent<RedHoodAnimator>();
             _combat = GetComponent<AutoAttackController>();
+            _graze = GetComponent<GrazeCounterSystem>();
         }
 
         public void ResetForRun()
@@ -61,6 +64,7 @@ namespace RedHoodSurvivor
             MoveSpeedMultiplier = 1f;
             _iframeTimer = 0f;
             _regenAccum = 0f;
+            _gluttonBonusMaxHp = 0f;
             HpChanged?.Invoke(CurrentHp, MaxHp);
         }
 
@@ -73,9 +77,12 @@ namespace RedHoodSurvivor
         {
             if (GameLoop.Instance == null) return;
 
-            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            bool pausePressed = (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+                             || (Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame);
+            if (pausePressed)
             {
-                if (GameLoop.Instance.State == RunState.Playing || GameLoop.Instance.State == RunState.Paused)
+                bool optionsOpen = GameShellUI.Instance != null && GameShellUI.Instance.IsOptionsOpen;
+                if (!optionsOpen && (GameLoop.Instance.State == RunState.Playing || GameLoop.Instance.State == RunState.Paused))
                 {
                     GameLoop.Instance.TogglePause();
                 }
@@ -103,7 +110,7 @@ namespace RedHoodSurvivor
                 {
                     float h = Mathf.Floor(_regenAccum);
                     _regenAccum -= h;
-                    Heal(h);
+                    Heal(h, false);
                 }
             }
 
@@ -190,6 +197,22 @@ namespace RedHoodSurvivor
             {
                 GameLoop.Instance.Lose();
             }
+            else if (_combat != null && _combat.HasRelic(RelicKind.RelicShuraScales) && _graze != null)
+            {
+                _graze.TriggerMikiriCounter(transform.position);
+            }
+        }
+
+        public void GrantIframe(float seconds)
+        {
+            if (seconds > _iframeTimer) _iframeTimer = seconds;
+        }
+
+        public void ApplyBloodPactPenalty()
+        {
+            MaxHp = Mathf.Max(20f, Mathf.Round(MaxHp * 0.80f));
+            CurrentHp = Mathf.Min(CurrentHp, MaxHp);
+            HpChanged?.Invoke(CurrentHp, MaxHp);
         }
 
         public void ApplyArmorUpgrade()
@@ -199,8 +222,20 @@ namespace RedHoodSurvivor
             HpChanged?.Invoke(CurrentHp, MaxHp);
         }
 
-        public void Heal(float amount)
+        public void Heal(float amount, bool allowOverhealGrowth = true)
         {
+            if (allowOverhealGrowth && amount > 0f && _combat != null && _combat.HasRelic(RelicKind.RelicGluttonSpoon))
+            {
+                if (CurrentHp + amount > MaxHp && _gluttonBonusMaxHp < 160f)
+                {
+                    _gluttonBonusMaxHp += 4f;
+                    MaxHp += 4f;
+                    if (FeelAndVfxManager.Instance != null)
+                    {
+                        FeelAndVfxManager.Instance.SpawnFloatingText(transform.position + Vector3.up * 1.55f, "満腹成長！ MAX HP +4", Palette.AccentEvoGold, 0.95f);
+                    }
+                }
+            }
             CurrentHp = Mathf.Min(MaxHp, CurrentHp + amount);
             HpChanged?.Invoke(CurrentHp, MaxHp);
         }

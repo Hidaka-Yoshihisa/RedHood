@@ -28,6 +28,11 @@ namespace RedHoodSurvivor
         public int DaggerLevel => GetLevel(UpgradeKind.WeaponSilverDagger);
         public int AppleLevel => GetLevel(UpgradeKind.WeaponAppleBomb);
         public int RoseLevel => GetLevel(UpgradeKind.WeaponRoseThorns);
+        public int TackleLevel => GetLevel(UpgradeKind.WeaponShoulderTackle);
+        public int SickleLevel => GetLevel(UpgradeKind.WeaponChainSickle);
+        public int ShearsLevel => GetLevel(UpgradeKind.WeaponSilverShears);
+        public int TrapLevel => GetLevel(UpgradeKind.WeaponBerryTrap);
+        public int PillarLevel => GetLevel(UpgradeKind.WeaponFlamePillar);
 
         public int MightLevel => GetLevel(UpgradeKind.PassiveMight);
         public int AgilityLevel => GetLevel(UpgradeKind.PassiveAgility);
@@ -43,23 +48,45 @@ namespace RedHoodSurvivor
 
         public int OwnedRelicCount => _relics.Count;
         public bool HasExecutionerRelic => _relics.Contains(RelicKind.RelicExecutioner);
+        public int GluttonStacks => _gluttonTimer > 0f ? _gluttonStacks : 0;
+        public int ActiveMirageCloneCount => _mirageClones.Count;
 
         public int BonusProjectiles =>
             (BlastLevel >= 3 ? 1 : 0) +
             (BlastLevel >= 5 ? 1 : 0) +
-            (_relics.Contains(RelicKind.RelicTwinEcho) ? 1 : 0);
+            (_relics.Contains(RelicKind.RelicTwinEcho) ? 1 : 0) +
+            (_relics.Contains(RelicKind.RelicBloodPact) ? 1 : 0);
 
         public float CritChance =>
             0.05f + CritLevel * 0.12f + (_relics.Contains(RelicKind.RelicFateDice) ? 0.15f : 0f);
 
-        public float DamageMultiplier => 1f + MightLevel * 0.20f;
+        public float CritDamageMultiplier => _relics.Contains(RelicKind.RelicBloodPact) ? 2.75f : 2.0f;
+
+        public float DamageMultiplier
+        {
+            get
+            {
+                float mult = 1f + MightLevel * 0.20f;
+                if (_relics.Contains(RelicKind.RelicShuraScales) && _player != null && _player.MaxHp > 1f)
+                {
+                    float missing = Mathf.Clamp01(1f - (_player.CurrentHp / _player.MaxHp));
+                    mult *= (1f + missing * 0.75f);
+                }
+                return mult;
+            }
+        }
+
         public float MoveSpeedMultiplier => (1f + AgilityLevel * 0.11f) * (_relics.Contains(RelicKind.RelicMoonCloak) ? 1.18f : 1f);
         public float GrazeRadiusBonus => (1f + MikiriLevel * 0.20f) * (_relics.Contains(RelicKind.RelicMoonCloak) ? 1.35f : 1f);
         public float MikiriDamageMultiplier => 1f + MikiriLevel * 0.35f;
         public float SpiritGainMultiplier => 1.20f * (1f + SpiritLevel * 0.25f);
         public float AwakeningBonusSeconds => SpiritLevel * 2.0f + (_relics.Contains(RelicKind.RelicCrimsonVamp) ? 4.0f : 0f);
-        public float CooldownMultiplier => Mathf.Max(0.32f, (1f - HasteLevel * 0.10f) * (_relics.Contains(RelicKind.RelicMoonCloak) ? 0.84f : 1f));
-        public float AreaMultiplier => 1f + AreaLevel * 0.16f;
+        public float CooldownMultiplier => Mathf.Max(0.26f,
+            (1f - HasteLevel * 0.10f) *
+            (_relics.Contains(RelicKind.RelicMoonCloak) ? 0.84f : 1f) *
+            (_relics.Contains(RelicKind.RelicGluttonSpoon) && _gluttonTimer > 0f ? (1f - _gluttonStacks * 0.05f) : 1f));
+        public float AreaMultiplier => (1f + AreaLevel * 0.16f) *
+            (_relics.Contains(RelicKind.RelicGluttonSpoon) && _gluttonTimer > 0f ? (1f + _gluttonStacks * 0.04f) : 1f);
         public float ArmorDamageScale => Mathf.Max(0.45f, (1f - ArmorLevel * 0.08f) * (_relics.Contains(RelicKind.RelicGiantSlayer) ? 0.88f : 1f));
         public float MagnetMultiplier => 1f + MagnetLevel * 0.28f;
         public float KnockbackMultiplier => 1f + BlastLevel * 0.16f;
@@ -79,7 +106,43 @@ namespace RedHoodSurvivor
         private float _appleTimer = 0.6f;
         private float _roseTickTimer = 0.2f;
         private float _roseAngle;
+        private float _tackleDistAccum;
+        private Vector3 _lastTackleTrackPos;
+        private bool _tacklePosInitialized;
+        private float _sickleTimer = 0.35f;
+        private float _shearsTickTimer = 0.18f;
+        private float _trapTimer = 0.45f;
+        private float _pillarTimer = 0.50f;
         private int _vampKillCounter;
+        private int _gluttonStacks;
+        private float _gluttonTimer;
+        private float _brambleLeechCooldown;
+
+        private struct ActiveMirageClone
+        {
+            public Vector3 Pos;
+            public float Remaining;
+            public float SlashTimer;
+        }
+
+        private readonly List<ActiveMirageClone> _mirageClones = new List<ActiveMirageClone>(12);
+
+        private sealed class ShearFamiliarSlot
+        {
+            public Transform Root;
+            public Transform BladeA;
+            public Transform BladeB;
+            public Renderer RendA;
+            public Renderer RendB;
+            public TrailRenderer Trail;
+            public Vector3 WorldPos;
+            public WolfEntity Target;
+        }
+
+        private Transform _shearsContainer;
+        private readonly List<ShearFamiliarSlot> _shearsSlots = new List<ShearFamiliarSlot>(6);
+        private Material _shearsSilverMat;
+        private Material _shearsEvoMat;
 
         private RedHoodController _player;
         private ObjectPool<VfxMeshEffect> _vfxPool;
@@ -100,6 +163,8 @@ namespace RedHoodSurvivor
         private Material _infernoVfxMat;
         private Material _roseBladeMat;
         private Material _roseEvoBladeMat;
+        private Material _flamePillarMat;
+        private Material _thunderPillarMat;
 
         private Transform _auraRingVisual;
         private Renderer _auraRingRenderer;
@@ -115,16 +180,20 @@ namespace RedHoodSurvivor
             _meteorVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentEvoGold, Palette.VfxCoreWhite, 0, 6.5f, 0.96f);
             _hoodVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentDanger, Palette.VfxCoreWhite, 1, 5.0f, 0.90f);
             _danceVfxMat = ToonMaterialFactory.CreateVfx(Palette.RedHoodPrimary, Palette.AccentEvoGold, 0, 6.5f, 0.95f);
-            _breadVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentBread, Palette.VfxCoreWhite, 0, 4.5f, 0.92f);
-            _excalVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentEvoGold, Palette.VfxCoreWhite, 0, 5.8f, 0.96f);
-            _windRingVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentWind, Palette.VfxCoreWhite, 1, 5.5f, 0.88f);
-            _windConeVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentWind, Palette.VfxCoreWhite, 2, 7.0f, 0.85f);
-            _tempestRingVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentMikiri, Palette.VfxCoreWhite, 1, 6.5f, 0.92f);
-            _tempestConeVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentMikiri, Palette.VfxCoreWhite, 2, 8.5f, 0.90f);
-            _auraVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentAura, Palette.VfxCoreWhite, 1, 3.8f, 0.42f);
-            _infernoVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentDanger, Palette.AccentAura, 1, 4.8f, 0.52f);
-            _roseBladeMat = ToonMaterialFactory.CreateVfx(Palette.RedHoodPrimary, Palette.AccentHellfire, 0, 6.0f, 0.94f);
-            _roseEvoBladeMat = ToonMaterialFactory.CreateVfx(Palette.AccentEvoGold, Palette.RedHoodPrimary, 0, 8.0f, 0.96f);
+            _breadVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentBread, Palette.VfxCoreWhite, 0, 4.5f, 0.80f, 2.05f, true);
+            _excalVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentEvoGold, Palette.VfxCoreWhite, 0, 5.8f, 0.82f, 2.20f, true);
+            _windRingVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentWind, Palette.VfxCoreWhite, 1, 5.5f, 0.76f, 2.00f, true);
+            _windConeVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentWind, Palette.VfxCoreWhite, 2, 7.0f, 0.68f, 1.95f, true);
+            _tempestRingVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentMikiri, Palette.VfxCoreWhite, 1, 6.5f, 0.78f, 2.10f, true);
+            _tempestConeVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentMikiri, Palette.VfxCoreWhite, 2, 8.5f, 0.72f, 2.05f, true);
+            _auraVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentAura, Palette.AccentEvoGold, 8, 2.4f, 0.46f, 1.60f, true);
+            _infernoVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentDanger, Palette.AccentEvoGold, 8, 3.2f, 0.54f, 1.75f, true);
+            _roseBladeMat = ToonMaterialFactory.CreateVfx(Palette.RedHoodPrimary, Palette.AccentHellfire, 0, 6.0f, 0.86f, 2.25f, true);
+            _roseEvoBladeMat = ToonMaterialFactory.CreateVfx(Palette.AccentEvoGold, Palette.RedHoodPrimary, 0, 8.0f, 0.88f, 2.35f, true);
+            _flamePillarMat = ToonMaterialFactory.CreateVfx(Palette.AccentDanger, Palette.AccentAura, 2, 7.5f, 0.84f, 2.25f, true);
+            _thunderPillarMat = ToonMaterialFactory.CreateVfx(Palette.AccentEvoGold, Palette.VfxCoreWhite, 2, 9.2f, 0.86f, 2.35f, true);
+            _shearsSilverMat = ToonMaterialFactory.CreateVfx(Palette.AccentMikiri, Palette.VfxCoreWhite, 3, 7.0f, 0.95f, 2.1f);
+            _shearsEvoMat = ToonMaterialFactory.CreateVfx(Palette.AccentEvoGold, Palette.AccentDanger, 3, 8.5f, 0.98f, 2.5f);
 
             _vfxPool = new ObjectPool<VfxMeshEffect>(
                 createFunc: () =>
@@ -171,6 +240,7 @@ namespace RedHoodSurvivor
 
         void OnDestroy()
         {
+            if (_shearsContainer != null) Destroy(_shearsContainer.gameObject);
             if (ActiveInstance == this) ActiveInstance = null;
         }
 
@@ -178,16 +248,17 @@ namespace RedHoodSurvivor
         {
             BuildAuraRingVisual();
             BuildRoseOrbitVisuals();
+            BuildShearsVisuals();
         }
 
         void BuildAuraRingVisual()
         {
             var go = new GameObject("HakiAuraRing");
             go.transform.SetParent(transform, false);
-            go.transform.localPosition = new Vector3(0f, 0.04f, 0f);
+            go.transform.localPosition = new Vector3(0f, 0.042f, 0f);
             go.transform.localScale = new Vector3(2.8f, 1f, 2.8f);
             var mf = go.AddComponent<MeshFilter>();
-            mf.sharedMesh = ProceduralVfxMeshes.GetHollowRing();
+            mf.sharedMesh = ProceduralVfxMeshes.GetSoftDisc();
             _auraRingRenderer = go.AddComponent<MeshRenderer>();
             _auraRingRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             _auraRingRenderer.receiveShadows = false;
@@ -203,6 +274,8 @@ namespace RedHoodSurvivor
             root.transform.localPosition = new Vector3(0f, 0.65f, 0f);
             _roseOrbitRoot = root.transform;
 
+            var roseTrailMat = ToonMaterialFactory.CreateParticleMaterial(ProceduralVfxMeshes.GetStreakTexture(), 1.95f, true);
+
             for (int i = 0; i < 12; i++)
             {
                 var blade = new GameObject($"RoseBlade_{i}");
@@ -213,8 +286,83 @@ namespace RedHoodSurvivor
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 mr.receiveShadows = false;
                 mr.sharedMaterial = _roseBladeMat;
+
+                var trail = blade.AddComponent<TrailRenderer>();
+                trail.sharedMaterial = roseTrailMat;
+                trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                trail.receiveShadows = false;
+                trail.time = 0.22f;
+                trail.minVertexDistance = 0.12f;
+                trail.startWidth = 0.22f;
+                trail.endWidth = 0.02f;
+                Color sCol = Palette.RedHoodPrimary * 1.9f;
+                sCol.a = 0.78f;
+                Color eCol = Palette.AccentEvoGold * 1.5f;
+                eCol.a = 0f;
+                trail.startColor = sCol;
+                trail.endColor = eCol;
+
                 blade.SetActive(false);
                 _roseBladeVisuals.Add(blade.transform);
+            }
+        }
+
+        void BuildShearsVisuals()
+        {
+            var container = new GameObject("SilverShearsFamiliars");
+            _shearsContainer = container.transform;
+
+            var shearTrailMat = ToonMaterialFactory.CreateParticleMaterial(ProceduralVfxMeshes.GetStreakTexture(), 2.05f, true);
+
+            for (int i = 0; i < 6; i++)
+            {
+                var rootGo = new GameObject($"SilverShear_{i}");
+                rootGo.transform.SetParent(_shearsContainer, false);
+
+                var bladeAGo = new GameObject("ScissorBladeA");
+                bladeAGo.transform.SetParent(rootGo.transform, false);
+                bladeAGo.transform.localScale = new Vector3(0.28f, 0.14f, 0.95f);
+                bladeAGo.AddComponent<MeshFilter>().sharedMesh = ProceduralVfxMeshes.GetEnergyLance();
+                var mrA = bladeAGo.AddComponent<MeshRenderer>();
+                mrA.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                mrA.receiveShadows = false;
+                mrA.sharedMaterial = _shearsSilverMat;
+
+                var bladeBGo = new GameObject("ScissorBladeB");
+                bladeBGo.transform.SetParent(rootGo.transform, false);
+                bladeBGo.transform.localScale = new Vector3(0.28f, 0.14f, 0.95f);
+                bladeBGo.AddComponent<MeshFilter>().sharedMesh = ProceduralVfxMeshes.GetEnergyLance();
+                var mrB = bladeBGo.AddComponent<MeshRenderer>();
+                mrB.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                mrB.receiveShadows = false;
+                mrB.sharedMaterial = _shearsSilverMat;
+
+                var trail = rootGo.AddComponent<TrailRenderer>();
+                trail.sharedMaterial = shearTrailMat;
+                trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                trail.receiveShadows = false;
+                trail.time = 0.20f;
+                trail.minVertexDistance = 0.12f;
+                trail.startWidth = 0.20f;
+                trail.endWidth = 0.02f;
+                Color sCol = Palette.AccentMikiri * 1.85f;
+                sCol.a = 0.82f;
+                Color eCol = Palette.VfxCoreWhite;
+                eCol.a = 0f;
+                trail.startColor = sCol;
+                trail.endColor = eCol;
+
+                rootGo.SetActive(false);
+                _shearsSlots.Add(new ShearFamiliarSlot
+                {
+                    Root = rootGo.transform,
+                    BladeA = bladeAGo.transform,
+                    BladeB = bladeBGo.transform,
+                    RendA = mrA,
+                    RendB = mrB,
+                    Trail = trail,
+                    WorldPos = transform.position + Vector3.up * 0.85f
+                });
             }
         }
 
@@ -275,20 +423,40 @@ namespace RedHoodSurvivor
             if (candidates.Count == 0) return null;
 
             var chosen = candidates[Random.Range(0, candidates.Count)];
-            _relics.Add(chosen.Kind);
-            if (chosen.Kind == RelicKind.RelicFateDice && GameLoop.Instance != null)
+            GrantRelic(chosen.Kind);
+            return chosen;
+        }
+
+        public void GrantRelic(RelicKind kind)
+        {
+            if (!_relics.Add(kind)) return;
+            if (kind == RelicKind.RelicFateDice && GameLoop.Instance != null)
             {
                 GameLoop.Instance.GrantBonusRerolls(3);
             }
-            return chosen;
+            else if (kind == RelicKind.RelicBloodPact && _player != null)
+            {
+                _player.ApplyBloodPactPenalty();
+            }
         }
 
         public void ResetForNewRun()
         {
+            CombatDamageTracker.Reset();
             _levels.Clear();
             _evolved.Clear();
             _relics.Clear();
             _vampKillCounter = 0;
+            _gluttonStacks = 0;
+            _gluttonTimer = 0f;
+            _brambleLeechCooldown = 0f;
+            _tackleDistAccum = 0f;
+            _tacklePosInitialized = false;
+            _mirageClones.Clear();
+            for (int i = 0; i < _shearsSlots.Count; i++)
+            {
+                if (_shearsSlots[i].Root != null) _shearsSlots[i].Root.gameObject.SetActive(false);
+            }
             ResetAllWeaponCooldowns();
         }
 
@@ -305,6 +473,47 @@ namespace RedHoodSurvivor
             _daggerTimer = 0.01f;
             _appleTimer = 0.07f;
             _roseTickTimer = 0.02f;
+            _sickleTimer = 0.03f;
+            _shearsTickTimer = 0.02f;
+            _trapTimer = 0.04f;
+            _pillarTimer = 0.05f;
+            _tackleDistAccum = 99f;
+        }
+
+        public void NotifyPickupForRelics()
+        {
+            if (!_relics.Contains(RelicKind.RelicGluttonSpoon)) return;
+            _gluttonStacks = Mathf.Min(6, (_gluttonTimer > 0f ? _gluttonStacks : 0) + 1);
+            _gluttonTimer = 10f;
+        }
+
+        public void NotifyBrambleLeech()
+        {
+            if (_brambleLeechCooldown > 0f || _player == null) return;
+            _brambleLeechCooldown = 0.35f;
+            _player.Heal(1.5f, false);
+        }
+
+        public void RegisterMirageClone(Vector3 pos)
+        {
+            pos.y = 0f;
+            for (int i = 0; i < _mirageClones.Count; i++)
+            {
+                if ((_mirageClones[i].Pos - pos).sqrMagnitude < 0.25f * 0.25f && _mirageClones[i].Remaining > 0.95f)
+                {
+                    return;
+                }
+            }
+            if (_mirageClones.Count >= 10)
+            {
+                _mirageClones.RemoveAt(0);
+            }
+            _mirageClones.Add(new ActiveMirageClone
+            {
+                Pos = pos,
+                Remaining = 1.10f,
+                SlashTimer = 0.14f
+            });
         }
 
         public void OnEnemyKilledForRelics()
@@ -323,17 +532,17 @@ namespace RedHoodSurvivor
             return ComputeFinalHitDamage(target, baseDamage, out _);
         }
 
-        public float ComputeFinalHitDamage(WolfEntity target, float baseDamage, out bool isCrit)
+        public float ComputeFinalHitDamage(WolfEntity target, float baseDamage, out bool isCrit, bool forceCrit = false)
         {
             float dmg = baseDamage;
             if (target != null && target.IsEliteOrBoss && _relics.Contains(RelicKind.RelicGiantSlayer))
             {
                 dmg *= 1.45f;
             }
-            isCrit = Random.value < CritChance;
+            isCrit = forceCrit || Random.value < CritChance;
             if (isCrit)
             {
-                dmg *= 2.0f;
+                dmg *= CritDamageMultiplier;
             }
             return dmg;
         }
@@ -346,6 +555,7 @@ namespace RedHoodSurvivor
             }
             if (EnemyManager.Instance == null) return;
             var wolves = EnemyManager.Instance.ActiveWolves;
+            bool hotSpice = _relics.Contains(RelicKind.RelicHotSpice);
             float blastSq = 2.2f * 2.2f;
             float splashDmg = 28f * DamageMultiplier;
             for (int i = wolves.Count - 1; i >= 0; i--)
@@ -357,6 +567,11 @@ namespace RedHoodSurvivor
                 d.y = 0f;
                 if (d.sqrMagnitude > 0.01f && d.sqrMagnitude <= blastSq)
                 {
+                    if (hotSpice)
+                    {
+                        w.ApplyVulnerable(5f);
+                        w.ApplySlow(0.75f, 5f);
+                    }
                     w.ApplyDamage(splashDmg, d.normalized, 6f, false);
                 }
             }
@@ -400,7 +615,7 @@ namespace RedHoodSurvivor
 
             if (chained > 0 && SynthAudioManager.Instance != null)
             {
-                SynthAudioManager.Instance.PlayLightning();
+                SynthAudioManager.Instance.PlayLightning(center);
             }
         }
 
@@ -410,6 +625,11 @@ namespace RedHoodSurvivor
             int max = meta.IsWeapon ? WeaponDatabase.MaxWeaponLevel : WeaponDatabase.MaxPassiveLevel;
             int next = Mathf.Min(max, GetLevel(kind) + 1);
             _levels[kind] = next;
+
+            if (meta.IsWeapon)
+            {
+                CombatDamageTracker.RegisterWeaponAcquired(kind, GameLoop.Instance != null ? GameLoop.Instance.ElapsedSeconds : 0f);
+            }
 
             if (kind == UpgradeKind.PassiveArmor && _player != null)
             {
@@ -457,6 +677,14 @@ namespace RedHoodSurvivor
             bool awakened = GameLoop.Instance.IsAwakened;
             float cdScale = CooldownMultiplier * (awakened ? 0.55f : 1f);
             float dt = Time.deltaTime;
+
+            if (_gluttonTimer > 0f)
+            {
+                _gluttonTimer -= dt;
+                if (_gluttonTimer <= 0f) _gluttonStacks = 0;
+            }
+            if (_brambleLeechCooldown > 0f) _brambleLeechCooldown -= dt;
+            if (_mirageClones.Count > 0) UpdateMirageClones(dt);
 
             if (PunchLevel > 0)
             {
@@ -582,6 +810,53 @@ namespace RedHoodSurvivor
             {
                 _roseOrbitRoot.gameObject.SetActive(false);
             }
+
+            if (TackleLevel > 0)
+            {
+                UpdateShoulderTackle(dt, awakened, IsEvolved(UpgradeKind.WeaponShoulderTackle), cdScale);
+            }
+
+            if (SickleLevel > 0)
+            {
+                _sickleTimer -= dt;
+                if (_sickleTimer <= 0f)
+                {
+                    bool evo = IsEvolved(UpgradeKind.WeaponChainSickle);
+                    _sickleTimer = (evo ? 1.05f : Mathf.Max(1.08f, 1.88f - (SickleLevel - 1) * 0.18f)) * cdScale;
+                    FireChainSickles(awakened, evo);
+                }
+            }
+
+            if (ShearsLevel > 0)
+            {
+                UpdateSilverShears(dt, awakened, IsEvolved(UpgradeKind.WeaponSilverShears), cdScale);
+            }
+            else if (_shearsContainer != null && _shearsContainer.gameObject.activeSelf)
+            {
+                _shearsContainer.gameObject.SetActive(false);
+            }
+
+            if (TrapLevel > 0)
+            {
+                _trapTimer -= dt;
+                if (_trapTimer <= 0f)
+                {
+                    bool evo = IsEvolved(UpgradeKind.WeaponBerryTrap);
+                    _trapTimer = (evo ? 1.05f : Mathf.Max(1.12f, 1.92f - (TrapLevel - 1) * 0.18f)) * cdScale;
+                    FireBerryTraps(awakened, evo);
+                }
+            }
+
+            if (PillarLevel > 0)
+            {
+                _pillarTimer -= dt;
+                if (_pillarTimer <= 0f)
+                {
+                    bool evo = IsEvolved(UpgradeKind.WeaponFlamePillar);
+                    _pillarTimer = (evo ? 0.92f : Mathf.Max(1.02f, 1.82f - (PillarLevel - 1) * 0.18f)) * cdScale;
+                    FireFlamePillars(awakened, evo);
+                }
+            }
         }
 
         void UpdateAuraVisual(bool evo)
@@ -589,8 +864,10 @@ namespace RedHoodSurvivor
             if (_auraRingVisual == null) return;
             if (!_auraRingVisual.gameObject.activeSelf) _auraRingVisual.gameObject.SetActive(true);
             float radius = GetAuraRadius(evo);
-            float pulse = 1f + Mathf.Sin(Time.time * 7f) * 0.04f;
+            float beatBoost = SynthAudioManager.Instance != null ? SynthAudioManager.Instance.BeatPulse * 0.07f : 0f;
+            float pulse = 1f + Mathf.Sin(Time.time * 7f) * 0.03f + beatBoost;
             _auraRingVisual.localScale = new Vector3(radius * pulse, 1f, radius * pulse);
+            _auraRingVisual.Rotate(Vector3.up, (evo ? 52f : 34f) * Time.deltaTime, Space.Self);
             if (_auraRingRenderer != null)
             {
                 _auraRingRenderer.sharedMaterial = evo ? _infernoVfxMat : _auraVfxMat;
@@ -617,9 +894,18 @@ namespace RedHoodSurvivor
                 Vector3 side = Vector3.Cross(Vector3.up, dir) * (offset * 0.30f);
                 Quaternion rot = Quaternion.LookRotation(dir) * Quaternion.Euler(0f, 0f, (p % 2 == 0 ? 18f : -18f));
                 float scale = (evo ? 2.4f : 1.75f) * AreaMultiplier;
-                SpawnVfx(ProceduralVfxMeshes.GetCrescentArc(), mat,
-                    origin + Vector3.up * (0.68f + (p % 2) * 0.14f) + dir * (0.85f + Mathf.Abs(offset) * 0.2f) + side,
-                    rot, new Vector3(scale * 0.55f, 1f, scale * 0.55f), new Vector3(scale * 1.15f, 1.2f, scale * 1.35f), 0f, 0.18f);
+                Vector3 arcPos = origin + Vector3.up * (0.68f + (p % 2) * 0.14f) + dir * (0.85f + Mathf.Abs(offset) * 0.2f) + side;
+                Vector3 s0 = new Vector3(scale * 0.55f, 1f, scale * 0.55f);
+                Vector3 s1 = new Vector3(scale * 1.15f, 1.25f, scale * 1.35f);
+                SpawnVfx(ProceduralVfxMeshes.GetCrescentArc(), mat, arcPos, rot, s0, s1, 0f, 0.18f);
+                if (p == punches / 2 && FeelAndVfxManager.Instance != null)
+                {
+                    FeelAndVfxManager.Instance.PlayDistortionSlash(arcPos, rot, s0, s1, 0f, 0.20f, evo ? Palette.AccentEvoGold : Palette.RedHoodPrimary);
+                }
+            }
+            if (FeelAndVfxManager.Instance != null)
+            {
+                FeelAndVfxManager.Instance.PlayDirectionalSparks(origin + Vector3.up * 0.72f + aim * 0.9f, aim, evo ? Palette.AccentEvoGold : Palette.RedHoodPrimary, evo ? 10 : 6, 1.15f, 0.95f);
             }
 
             bool hitAny = false;
@@ -637,7 +923,7 @@ namespace RedHoodSurvivor
                 {
                     if (!hitAny) chainCenter = w.transform.position;
                     float finalDmg = ComputeFinalHitDamage(w, dmg, out bool isCrit);
-                    w.ApplyDamage(finalDmg, aim, kb, true, isCrit);
+                    w.ApplyDamage(finalDmg, aim, kb, true, isCrit, DamageSourceId.WeaponPunch);
                     TryProcChainLightning(w, finalDmg);
                     hitAny = true;
                 }
@@ -645,10 +931,10 @@ namespace RedHoodSurvivor
 
             if (hitAny)
             {
-                if (evo) TriggerAreaBurst(chainCenter, 3.2f * AreaMultiplier, dmg * 0.55f, Palette.AccentEvoGold, 9f);
+                if (evo) TriggerAreaBurst(chainCenter, 3.2f * AreaMultiplier, dmg * 0.55f, Palette.AccentEvoGold, 9f, DamageSourceId.WeaponPunch);
                 if (FeelAndVfxManager.Instance != null) FeelAndVfxManager.Instance.PlayPunchFeedback(origin + aim * 1.8f + Vector3.up * 0.6f);
             }
-            if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayPunch();
+            if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayPunch(origin + aim * 1.6f);
         }
 
         void FireCycloneKick(bool awakened, bool evo)
@@ -664,7 +950,14 @@ namespace RedHoodSurvivor
                 new Vector3(radius * 0.45f, 1f, radius * 0.45f), new Vector3(radius, 1f, radius), 480f, evo ? 0.30f : 0.24f);
             SpawnVfx(ProceduralVfxMeshes.GetTornadoCone(), coneMat, origin + Vector3.up * 0.08f, Quaternion.identity,
                 new Vector3(radius * 0.35f, 0.7f, radius * 0.35f), new Vector3(radius * 0.78f, 1.35f, radius * 0.78f), 640f, evo ? 0.32f : 0.25f);
-            DamageInRadius(origin, radius, dmg, kb);
+            if (FeelAndVfxManager.Instance != null)
+            {
+                Color windCol = evo ? Palette.AccentMikiri : Palette.AccentWind;
+                FeelAndVfxManager.Instance.PlayImpactCrown(origin, radius * 0.7f, radius * 1.85f, evo ? 1.55f : 1.15f, windCol, Palette.VfxCoreWhite, 0.24f);
+                FeelAndVfxManager.Instance.PlayDistortionWave(origin, radius * 0.6f, radius * 2.0f, 0.24f, windCol);
+                FeelAndVfxManager.Instance.PlayStarGlitter(origin + Vector3.up * 0.55f, windCol, evo ? 10 : 5, radius * 0.65f, 0.95f);
+            }
+            DamageInRadius(origin, radius, dmg, kb, DamageSourceId.WeaponSpinKick);
 
             if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayWhip();
         }
@@ -697,7 +990,7 @@ namespace RedHoodSurvivor
             float radius = GetAuraRadius(evo);
             float dmg = (evo ? 26f : 12f + (AuraLevel - 1) * 4.5f) * DamageMultiplier * (awakened ? 1.3f : 1f);
             float kb = (evo ? 5.5f : 2.5f) * KnockbackMultiplier;
-            DamageInRadius(origin, radius, dmg, kb);
+            DamageInRadius(origin, radius, dmg, kb, DamageSourceId.WeaponAura);
         }
 
         void FireIronBaguette(bool awakened, bool evo)
@@ -712,18 +1005,32 @@ namespace RedHoodSurvivor
             int swings = (evo ? 2 : 1) + Mathf.Min(1, BonusProjectiles);
             for (int s = 0; s < swings; s++)
             {
-                Quaternion rot = Quaternion.LookRotation(Quaternion.Euler(0f, s * (360f / swings), 0f) * aim);
-                SpawnVfx(ProceduralVfxMeshes.GetCrescentArc(), mat, origin + Vector3.up * (0.62f + s * 0.12f), rot,
-                    new Vector3(radius * 0.6f, 1f, radius * 0.6f), new Vector3(radius * 1.12f, 1.2f, radius * 1.12f), s % 2 == 0 ? 260f : -260f, 0.28f);
+                Vector3 swingDir = Quaternion.Euler(0f, s * (360f / swings), 0f) * aim;
+                Quaternion rot = Quaternion.LookRotation(swingDir) * Quaternion.Euler(0f, 0f, s % 2 == 0 ? 12f : -12f);
+                Vector3 s0 = new Vector3(radius * 0.6f, 1.1f, radius * 0.6f);
+                Vector3 s1 = new Vector3(radius * 1.14f, 1.35f, radius * 1.14f);
+                Vector3 slashPos = origin + Vector3.up * (0.62f + s * 0.12f);
+                float spin = s % 2 == 0 ? 260f : -260f;
+                // 3D volumetric Voronoi blade + screen-space air distortion + directional sparks!
+                SpawnVfx(ProceduralVfxMeshes.GetCrescentArc(), mat, slashPos, rot, s0, s1, spin, 0.28f);
+                if (FeelAndVfxManager.Instance != null)
+                {
+                    FeelAndVfxManager.Instance.PlayDistortionSlash(slashPos, rot, s0, s1, spin, 0.28f, evo ? Palette.AccentEvoGold : Palette.AccentBread);
+                    FeelAndVfxManager.Instance.PlayDirectionalSparks(origin + swingDir * (radius * 0.55f) + Vector3.up * 0.65f,
+                        Vector3.Cross(Vector3.up, swingDir), evo ? Palette.AccentEvoGold : Palette.AccentBread, evo ? 14 : 9, 1.25f, 1.05f);
+                }
             }
 
-            DamageInRadius(origin, radius, dmg, kb);
+            DamageInRadius(origin, radius, dmg, kb, DamageSourceId.WeaponBaguette);
 
             if (FeelAndVfxManager.Instance != null)
             {
-                FeelAndVfxManager.Instance.PlayBurst(origin + aim * 2f + Vector3.up * 0.5f, evo ? Palette.AccentEvoGold : Palette.AccentBread, evo ? 18 : 10);
+                Color c = evo ? Palette.AccentEvoGold : Palette.AccentBread;
+                if (evo) FeelAndVfxManager.Instance.PlayMagicCircle(origin, 1.2f, radius * 1.85f, Palette.AccentEvoGold, Palette.VfxCoreWhite, 0.36f, 165f);
+                FeelAndVfxManager.Instance.PlayStarGlitter(origin + aim * 1.8f + Vector3.up * 0.6f, c, evo ? 12 : 6, radius * 0.55f, 1.1f);
+                FeelAndVfxManager.Instance.PlayImpactSmoke(origin + aim * 1.6f, c, 5, 0.85f);
             }
-            if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayPunch();
+            if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayPunch(origin + aim * 1.6f);
         }
 
         void FireGrannyWine(bool awakened, bool evo)
@@ -778,6 +1085,11 @@ namespace RedHoodSurvivor
 
             SpawnVfx(ProceduralVfxMeshes.GetHollowRing(), evo ? _danceVfxMat : _hoodVfxMat, origin + Vector3.up * 0.48f, Quaternion.identity,
                 new Vector3(radius * 0.45f, 1f, radius * 0.45f), new Vector3(radius, 1f, radius), 420f, 0.24f);
+            if (FeelAndVfxManager.Instance != null)
+            {
+                FeelAndVfxManager.Instance.PlayDistortionWave(origin, radius * 0.6f, radius * 2.0f, 0.24f, Palette.AccentDanger);
+                if (evo) FeelAndVfxManager.Instance.PlayStarGlitter(origin + Vector3.up * 0.65f, Palette.AccentEvoGold, 10, radius * 0.65f, 1.0f);
+            }
             if (evo)
             {
                 for (int b = 0; b < 4; b++)
@@ -788,7 +1100,7 @@ namespace RedHoodSurvivor
                 }
             }
 
-            DamageInRadius(origin, radius, dmg, kb);
+            DamageInRadius(origin, radius, dmg, kb, DamageSourceId.WeaponHoodSweep);
             if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayWhip();
         }
 
@@ -842,13 +1154,13 @@ namespace RedHoodSurvivor
 
         void OnAppleDetonated(Vector3 center, float radius, float dmg, bool evo)
         {
-            TriggerAreaBurst(center, radius, dmg, evo ? Palette.AccentEvoGold : Palette.RedHoodPrimary, (evo ? 15f : 10f) * KnockbackMultiplier);
+            TriggerAreaBurst(center, radius, dmg, evo ? Palette.AccentEvoGold : Palette.RedHoodPrimary, (evo ? 15f : 10f) * KnockbackMultiplier, DamageSourceId.WeaponAppleBomb);
             if (evo)
             {
                 for (int s = 0; s < 3; s++)
                 {
                     Vector3 subPos = center + Quaternion.Euler(0f, s * 120f + Random.Range(0f, 40f), 0f) * Vector3.forward * (radius * 0.65f);
-                    TriggerAreaBurst(subPos, radius * 0.58f, dmg * 0.45f, Palette.AccentDanger, 8f);
+                    TriggerAreaBurst(subPos, radius * 0.58f, dmg * 0.45f, Palette.AccentDanger, 8f, DamageSourceId.WeaponAppleBomb);
                 }
             }
         }
@@ -871,7 +1183,8 @@ namespace RedHoodSurvivor
                     if (tr.gameObject.activeSelf) tr.gameObject.SetActive(false);
                     continue;
                 }
-                if (!tr.gameObject.activeSelf) tr.gameObject.SetActive(true);
+                bool wasInactive = !tr.gameObject.activeSelf;
+                if (wasInactive) tr.gameObject.SetActive(true);
 
                 bool innerCounterRing = evo && (i % 2 == 1);
                 float r = innerCounterRing ? orbitRadius * 0.65f : orbitRadius;
@@ -881,6 +1194,11 @@ namespace RedHoodSurvivor
                 tr.localPosition = localPos;
                 tr.localRotation = Quaternion.Euler(0f, ang + 90f, 0f);
                 tr.localScale = Vector3.one * ((evo ? 1.35f : 1.05f) * AreaMultiplier);
+                if (wasInactive)
+                {
+                    var trail = tr.GetComponent<TrailRenderer>();
+                    if (trail != null) trail.Clear();
+                }
                 var rend = tr.GetComponent<Renderer>();
                 if (rend != null) rend.sharedMaterial = evo ? _roseEvoBladeMat : _roseBladeMat;
             }
@@ -910,28 +1228,496 @@ namespace RedHoodSurvivor
                             float finalDmg = ComputeFinalHitDamage(w, dmg, out bool isCrit);
                             Vector3 push = (w.transform.position - transform.position);
                             push.y = 0f;
-                            w.ApplyDamage(finalDmg, push.sqrMagnitude > 0.01f ? push.normalized : Vector3.forward, 5.5f * KnockbackMultiplier, true, isCrit);
+                            w.ApplyDamage(finalDmg, push.sqrMagnitude > 0.01f ? push.normalized : Vector3.forward, 5.5f * KnockbackMultiplier, true, isCrit, DamageSourceId.WeaponRoseThorns);
                             TryProcChainLightning(w, finalDmg);
                             roseHitAny = true;
                         }
                     }
                 }
-                if (roseHitAny && SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayBladeSlash();
+                if (roseHitAny)
+                {
+                    if (FeelAndVfxManager.Instance != null && Random.value < 0.45f)
+                    {
+                        FeelAndVfxManager.Instance.PlayBurst(_roseBladeVisuals[0].position, evo ? Palette.AccentEvoGold : Palette.RedHoodPrimary, 5, 0.85f, 0.78f, 1.9f);
+                    }
+                    if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayBladeSlash(transform.position);
+                }
             }
         }
 
-        void TriggerAreaBurst(Vector3 center, float radius, float dmg, Color color, float kb)
+        void TriggerAreaBurst(Vector3 center, float radius, float dmg, Color color, float kb, DamageSourceId source = DamageSourceId.RelicsAndEnv)
         {
-            DamageInRadius(center, radius, dmg, kb);
+            if (_relics.Contains(RelicKind.RelicHotSpice) && EnemyManager.Instance != null)
+            {
+                var wolves = EnemyManager.Instance.ActiveWolves;
+                for (int i = 0; i < wolves.Count; i++)
+                {
+                    var w = wolves[i];
+                    if (w == null || w.IsDead) continue;
+                    Vector3 d = w.transform.position - center;
+                    d.y = 0f;
+                    float lim = radius + w.HitRadius;
+                    if (d.sqrMagnitude <= lim * lim)
+                    {
+                        w.ApplyVulnerable(5f);
+                        w.ApplySlow(0.75f, 5f);
+                    }
+                }
+            }
+            DamageInRadius(center, radius, dmg, kb, source);
             if (FeelAndVfxManager.Instance != null)
             {
-                FeelAndVfxManager.Instance.PlayBurst(center + Vector3.up * 0.5f, color, 12, 1.3f, 1.15f);
-                FeelAndVfxManager.Instance.PlayShockwaveRing(center, 0.8f, radius * 2f, color, Palette.VfxCoreWhite, 0.24f);
+                FeelAndVfxManager.Instance.PlayMagicCircle(center, radius * 0.55f, radius * 2.15f, color, Palette.VfxCoreWhite, 0.36f, 165f);
+                FeelAndVfxManager.Instance.PlayImpactCrown(center, radius * 0.45f, radius * 1.75f, Mathf.Clamp(radius * 0.55f, 1.05f, 2.3f), color, Palette.VfxCoreWhite, 0.26f);
+                FeelAndVfxManager.Instance.PlayDistortionWave(center, radius * 0.55f, radius * 2.30f, 0.26f, color);
+                FeelAndVfxManager.Instance.PlayDirectionalSparks(center + Vector3.up * 0.48f, Vector3.zero, color, 14, 1.25f, 1.05f, 2.25f);
+                FeelAndVfxManager.Instance.PlayStarGlitter(center + Vector3.up * 0.60f, color, 8, radius * 0.55f, 1.05f, 2.15f);
+                FeelAndVfxManager.Instance.PlayImpactSmoke(center, color, 5, radius * 0.42f);
+                FeelAndVfxManager.Instance.PlayLightFlash(center, color, 5.4f, radius * 2.5f, 0.20f);
+                FeelAndVfxManager.Instance.PlayGroundScorch(center, radius * 0.85f, color, 1.20f);
             }
-            if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayExplosion();
+            if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayExplosion(center);
         }
 
-        void DamageInRadius(Vector3 origin, float radius, float dmg, float kb)
+        void UpdateMirageClones(float dt)
+        {
+            float slashR = 2.15f * AreaMultiplier;
+            float slashDmg = 24f * DamageMultiplier;
+            var wolves = EnemyManager.Instance.ActiveWolves;
+
+            for (int c = _mirageClones.Count - 1; c >= 0; c--)
+            {
+                var clone = _mirageClones[c];
+                clone.Remaining -= dt;
+                clone.SlashTimer -= dt;
+
+                if (clone.SlashTimer <= 0f && clone.Remaining > 0f)
+                {
+                    clone.SlashTimer = 0.30f;
+                    Quaternion rot = Quaternion.Euler(0f, Random.Range(0f, 360f), 20f);
+                    SpawnVfx(ProceduralVfxMeshes.GetCrescentArc(), _tempestRingVfxMat, clone.Pos + Vector3.up * 0.68f, rot,
+                        Vector3.one * (slashR * 0.45f), Vector3.one * slashR, 420f, 0.18f);
+
+                    for (int i = wolves.Count - 1; i >= 0; i--)
+                    {
+                        if (i >= wolves.Count) continue;
+                        var w = wolves[i];
+                        if (w == null || w.IsDead) continue;
+                        Vector3 d = w.transform.position - clone.Pos;
+                        d.y = 0f;
+                        float lim = slashR + w.HitRadius;
+                        if (d.sqrMagnitude <= lim * lim)
+                        {
+                            float finalDmg = ComputeFinalHitDamage(w, slashDmg, out bool isCrit);
+                            w.ApplyDamage(finalDmg, d.sqrMagnitude > 0.01f ? d.normalized : Vector3.forward, 4.5f, true, isCrit);
+                        }
+                    }
+                }
+
+                if (clone.Remaining <= 0f)
+                {
+                    _mirageClones.RemoveAt(c);
+                    TriggerAreaBurst(clone.Pos, 2.45f * AreaMultiplier, 36f * DamageMultiplier, Palette.AccentMikiri, 8.5f * KnockbackMultiplier);
+                }
+                else
+                {
+                    _mirageClones[c] = clone;
+                }
+            }
+        }
+
+        void UpdateShoulderTackle(float dt, bool awakened, bool evo, float cdScale)
+        {
+            Vector3 curPos = transform.position;
+            curPos.y = 0f;
+            if (!_tacklePosInitialized)
+            {
+                _lastTackleTrackPos = curPos;
+                _tacklePosInitialized = true;
+            }
+
+            float moved = Vector3.Distance(curPos, _lastTackleTrackPos);
+            _lastTackleTrackPos = curPos;
+            _tackleDistAccum += moved + dt * 1.45f;
+
+            float reqDist = (evo ? 4.0f : Mathf.Max(4.5f, 6.8f - (TackleLevel - 1) * 0.52f)) * Mathf.Lerp(1f, cdScale, 0.65f);
+            if (_tackleDistAccum >= reqDist)
+            {
+                _tackleDistAccum = 0f;
+                FireShoulderTackle(awakened, evo);
+            }
+        }
+
+        void FireShoulderTackle(bool awakened, bool evo)
+        {
+            Vector3 origin = transform.position;
+            Vector3 dir = _player != null && _player.Velocity.sqrMagnitude > 0.25f
+                ? _player.Velocity.normalized
+                : GetAimDirection(origin);
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 0.01f) dir = Vector3.forward;
+            dir.Normalize();
+
+            float range = (evo ? 6.2f : 4.4f + (TackleLevel - 1) * 0.42f) * AreaMultiplier;
+            float dmg = (evo ? 88f : 42f + (TackleLevel - 1) * 12f) * DamageMultiplier * (awakened ? 1.3f : 1f);
+            float kb = (evo ? 24f : 16.5f + TackleLevel) * KnockbackMultiplier * (awakened ? 1.6f : 1f);
+
+            if (evo && _player != null)
+            {
+                _player.GrantIframe(0.24f);
+            }
+
+            Material mat = evo ? _excalVfxMat : _punchVfxMat;
+            Quaternion coneRot = Quaternion.LookRotation(dir) * Quaternion.Euler(90f, 0f, 0f);
+            SpawnVfx(ProceduralVfxMeshes.GetTornadoCone(), mat, origin + Vector3.up * 0.65f + dir * 1.3f, coneRot,
+                new Vector3(1.0f, 0.9f, 1.0f) * AreaMultiplier, new Vector3(2.3f, 2.1f, 2.3f) * AreaMultiplier, 540f, 0.24f);
+            Quaternion slashRot = Quaternion.LookRotation(dir);
+            Vector3 s0 = Vector3.one * (range * 0.48f);
+            Vector3 s1 = Vector3.one * (range * 1.0f);
+            SpawnVfx(ProceduralVfxMeshes.GetCrescentArc(), mat, origin + Vector3.up * 0.65f + dir * 1.1f, slashRot, s0, s1, 0f, 0.24f);
+
+            if (FeelAndVfxManager.Instance != null)
+            {
+                Color tc = evo ? Palette.AccentEvoGold : Palette.AccentAura;
+                FeelAndVfxManager.Instance.PlayAfterimage(origin - dir * 0.45f, transform.rotation, tc, Palette.VfxCoreWhite, 0.26f);
+                FeelAndVfxManager.Instance.PlayDistortionSlash(origin + Vector3.up * 0.65f + dir * 1.1f, slashRot, s0, s1, 0f, 0.24f, tc);
+                FeelAndVfxManager.Instance.PlayDirectionalSparks(origin + Vector3.up * 0.65f + dir * 1.2f, dir, tc, 14, 1.35f, 1.1f);
+                FeelAndVfxManager.Instance.PlayImpactSmoke(origin, tc, 5, 0.65f);
+            }
+
+            var wolves = EnemyManager.Instance.ActiveWolves;
+            for (int i = wolves.Count - 1; i >= 0; i--)
+            {
+                if (i >= wolves.Count) continue;
+                var w = wolves[i];
+                if (w == null || w.IsDead) continue;
+                Vector3 delta = w.transform.position - origin;
+                delta.y = 0f;
+                float d = delta.magnitude;
+                if (d <= range + w.HitRadius && (d < 1.35f || Vector3.Dot(delta / d, dir) > -0.05f))
+                {
+                    float finalDmg = ComputeFinalHitDamage(w, dmg, out bool isCrit);
+                    w.ApplyDamage(finalDmg, dir, kb, true, isCrit, DamageSourceId.WeaponShoulderTackle);
+                    TryProcChainLightning(w, finalDmg);
+                }
+            }
+
+            if (evo)
+            {
+                TriggerAreaBurst(origin + dir * 2.2f, 2.9f * AreaMultiplier, dmg * 0.48f, Palette.AccentEvoGold, 14f * KnockbackMultiplier, DamageSourceId.WeaponShoulderTackle);
+                TriggerAreaBurst(origin + dir * 4.4f, 3.3f * AreaMultiplier, dmg * 0.55f, Palette.AccentEvoGold, 16f * KnockbackMultiplier, DamageSourceId.WeaponShoulderTackle);
+            }
+            else if (SynthAudioManager.Instance != null)
+            {
+                SynthAudioManager.Instance.PlayPunch(origin + dir * 1.5f);
+            }
+        }
+
+        void FireChainSickles(bool awakened, bool evo)
+        {
+            Vector3 origin = transform.position;
+            Vector3 aim = GetAimDirection(origin);
+
+            int count = (evo ? 2 : (SickleLevel >= 4 ? 2 : 1)) + BonusProjectiles;
+            float dmg = (evo ? 42f : 23f + (SickleLevel - 1) * 6.5f) * DamageMultiplier * (awakened ? 1.3f : 1f);
+            float pullForce = (evo ? 17.5f : 13.5f) * KnockbackMultiplier;
+            float hitR = (evo ? 1.25f : 0.92f) * AreaMultiplier;
+            float speed = evo ? 17.5f : 14.5f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float spread = (i - (count - 1) * 0.5f) * (evo ? 24f : 18f);
+                Vector3 dir = Quaternion.Euler(0f, spread, 0f) * aim;
+                float curveSign = (i % 2 == 0) ? 1f : -1f;
+                var proj = _projPool.Get();
+                proj.SetupChainSickle(origin + dir * 0.65f, dir, speed, dmg, pullForce, hitR, evo ? 1.28f : 1.18f, curveSign, evo, ReleaseProj);
+            }
+
+            if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayBladeSlash(origin);
+        }
+
+        void UpdateSilverShears(float dt, bool awakened, bool evo, float cdScale)
+        {
+            if (_shearsContainer == null) return;
+            if (!_shearsContainer.gameObject.activeSelf) _shearsContainer.gameObject.SetActive(true);
+
+            int activeCount = Mathf.Min(_shearsSlots.Count, (evo ? 2 : (ShearsLevel >= 4 ? 2 : 1)) + Mathf.Min(3, BonusProjectiles));
+            float searchR = 11.5f * AreaMultiplier;
+            float flySpeed = (evo ? 22f : 16.5f + ShearsLevel) * (awakened ? 1.3f : 1f);
+            float snipAngle = Mathf.Sin(Time.time * (evo ? 26f : 19f)) * 28f;
+            Vector3 playerPos = transform.position;
+
+            for (int i = 0; i < _shearsSlots.Count; i++)
+            {
+                var slot = _shearsSlots[i];
+                if (i >= activeCount)
+                {
+                    if (slot.Root.gameObject.activeSelf) slot.Root.gameObject.SetActive(false);
+                    continue;
+                }
+                if (!slot.Root.gameObject.activeSelf)
+                {
+                    slot.Root.gameObject.SetActive(true);
+                    slot.WorldPos = playerPos + Vector3.up * 0.85f;
+                    if (slot.Trail != null) slot.Trail.Clear();
+                }
+
+                if (slot.Target == null || slot.Target.IsDead || (slot.Target.transform.position - playerPos).sqrMagnitude > searchR * searchR * 1.4f)
+                {
+                    slot.Target = FindShearsTarget(playerPos, searchR, i);
+                }
+
+                Vector3 desiredPos;
+                if (slot.Target != null && !slot.Target.IsDead)
+                {
+                    float orbitJitter = Time.time * 5.5f + i * 2.1f;
+                    Vector3 offset = new Vector3(Mathf.Cos(orbitJitter), 0f, Mathf.Sin(orbitJitter)) * 0.45f;
+                    desiredPos = slot.Target.transform.position + offset + Vector3.up * 0.82f;
+                }
+                else
+                {
+                    float idleAng = (Time.time * 150f + i * (360f / activeCount)) * Mathf.Deg2Rad;
+                    desiredPos = playerPos + new Vector3(Mathf.Cos(idleAng) * 2.2f, 0.88f, Mathf.Sin(idleAng) * 2.2f);
+                }
+
+                Vector3 moveDelta = desiredPos - slot.WorldPos;
+                slot.WorldPos = Vector3.MoveTowards(slot.WorldPos, desiredPos, flySpeed * dt);
+                slot.Root.position = slot.WorldPos;
+                if (moveDelta.sqrMagnitude > 0.0004f)
+                {
+                    Vector3 flat = new Vector3(moveDelta.x, 0f, moveDelta.z);
+                    if (flat.sqrMagnitude > 0.0004f)
+                    {
+                        slot.Root.rotation = Quaternion.Slerp(slot.Root.rotation, Quaternion.LookRotation(flat.normalized, Vector3.up), 1f - Mathf.Exp(-18f * dt));
+                    }
+                }
+
+                slot.BladeA.localRotation = Quaternion.Euler(0f, 16f + snipAngle, 0f);
+                slot.BladeB.localRotation = Quaternion.Euler(0f, -16f - snipAngle, 0f);
+                float bladeScale = (evo ? 1.32f : 1.0f) * AreaMultiplier;
+                slot.Root.localScale = Vector3.one * bladeScale;
+                Material mat = evo ? _shearsEvoMat : _shearsSilverMat;
+                if (slot.RendA != null) slot.RendA.sharedMaterial = mat;
+                if (slot.RendB != null) slot.RendB.sharedMaterial = mat;
+            }
+
+            _shearsTickTimer -= dt;
+            if (_shearsTickTimer <= 0f)
+            {
+                _shearsTickTimer = (evo ? 0.19f : Mathf.Max(0.23f, 0.40f - (ShearsLevel - 1) * 0.035f)) * cdScale;
+                float dmg = (evo ? 29f : 16f + (ShearsLevel - 1) * 5f) * DamageMultiplier * (awakened ? 1.3f : 1f);
+                float hitR = 1.35f * AreaMultiplier;
+                var wolves = EnemyManager.Instance.ActiveWolves;
+                bool snippedAny = false;
+
+                for (int s = 0; s < activeCount; s++)
+                {
+                    Vector3 sp = _shearsSlots[s].WorldPos;
+                    sp.y = 0f;
+                    for (int i = wolves.Count - 1; i >= 0; i--)
+                    {
+                        if (i >= wolves.Count) continue;
+                        var w = wolves[i];
+                        if (w == null || w.IsDead) continue;
+                        Vector3 d = w.transform.position - sp;
+                        d.y = 0f;
+                        float lim = hitR + w.HitRadius;
+                        if (d.sqrMagnitude <= lim * lim)
+                        {
+                            float finalDmg = ComputeFinalHitDamage(w, dmg, out bool isCrit);
+                            if (evo) w.ApplyBleed(dmg * 0.85f, 3.2f);
+                            w.ApplyDamage(finalDmg, d.sqrMagnitude > 0.01f ? d.normalized : Vector3.forward, 3.0f, true, isCrit, DamageSourceId.WeaponSilverShears);
+                            TryProcChainLightning(w, finalDmg);
+                            snippedAny = true;
+                        }
+                    }
+                }
+
+                if (snippedAny)
+                {
+                    if (FeelAndVfxManager.Instance != null && Random.value < 0.6f)
+                    {
+                        Color sc = evo ? Palette.AccentEvoGold : Palette.AccentMikiri;
+                        FeelAndVfxManager.Instance.PlayDirectionalSparks(_shearsSlots[0].WorldPos, Vector3.zero, sc, 6, 0.85f, 0.85f);
+                        if (evo) FeelAndVfxManager.Instance.PlayStarGlitter(_shearsSlots[0].WorldPos, Palette.RedHoodPrimary, 4, 0.45f, 0.85f);
+                    }
+                    if (SynthAudioManager.Instance != null && Random.value < 0.65f)
+                    {
+                        SynthAudioManager.Instance.PlayBladeSlash(_shearsSlots[0].WorldPos);
+                    }
+                }
+            }
+        }
+
+        WolfEntity FindShearsTarget(Vector3 origin, float maxRange, int slotIndex)
+        {
+            var wolves = EnemyManager.Instance.ActiveWolves;
+            if (wolves.Count == 0) return null;
+            float maxSq = maxRange * maxRange;
+            WolfEntity best = null;
+            float bestScore = -1f;
+
+            for (int i = 0; i < wolves.Count; i++)
+            {
+                var w = wolves[i];
+                if (w == null || w.IsDead) continue;
+                Vector3 d = w.transform.position - origin;
+                d.y = 0f;
+                float sq = d.sqrMagnitude;
+                if (sq > maxSq) continue;
+
+                bool takenByEarlier = false;
+                for (int s = 0; s < slotIndex && s < _shearsSlots.Count; s++)
+                {
+                    if (_shearsSlots[s].Target == w) { takenByEarlier = true; break; }
+                }
+
+                float score = w.CurrentHp + (w.IsEliteOrBoss ? 150f : 0f) - Mathf.Sqrt(sq) * 6f - (takenByEarlier ? 110f : 0f);
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = w;
+                }
+            }
+            return best;
+        }
+
+        void FireBerryTraps(bool awakened, bool evo)
+        {
+            Vector3 origin = transform.position;
+            Vector3 back = _player != null && _player.Velocity.sqrMagnitude > 0.2f
+                ? -_player.Velocity.normalized
+                : -(_player != null ? _player.FacingDirection : Vector3.forward);
+            back.y = 0f;
+            if (back.sqrMagnitude < 0.01f) back = -Vector3.forward;
+            back.Normalize();
+            Vector3 side = Vector3.Cross(Vector3.up, back);
+
+            int traps = (evo ? 2 : (TrapLevel >= 4 ? 2 : 1)) + Mathf.Min(2, BonusProjectiles);
+            float triggerR = (evo ? 1.85f : 1.45f + (TrapLevel - 1) * 0.12f) * AreaMultiplier;
+            float blastDmg = (evo ? 74f : 38f + (TrapLevel - 1) * 11f) * DamageMultiplier * (awakened ? 1.3f : 1f);
+            float maxArena = (_player != null ? _player.ArenaRadius : 28f) - 1.0f;
+
+            for (int i = 0; i < traps; i++)
+            {
+                float lateral = (i - (traps - 1) * 0.5f) * 2.55f;
+                Vector3 pos = origin + back * (1.85f + (i % 2) * 0.65f) + side * lateral;
+                pos.y = 0f;
+                if (pos.sqrMagnitude > maxArena * maxArena) pos = pos.normalized * maxArena;
+
+                var zone = _zonePool.Get();
+                zone.SetupBerryTrap(pos, triggerR, blastDmg, evo, z => _zonePool.Release(z));
+            }
+        }
+
+        void FireFlamePillars(bool awakened, bool evo)
+        {
+            Vector3 origin = transform.position;
+            int pillars = (evo ? 3 : (PillarLevel >= 4 ? 2 : 1)) + BonusProjectiles;
+            float blastR = (evo ? 3.5f : 2.35f + (PillarLevel - 1) * 0.25f) * AreaMultiplier;
+            float dmg = (evo ? 76f : 38f + (PillarLevel - 1) * 11f) * DamageMultiplier * (awakened ? 1.3f : 1f);
+
+            var wolves = EnemyManager.Instance.ActiveWolves;
+            for (int p = 0; p < pillars; p++)
+            {
+                WolfEntity target = FindPriorityPillarTarget(origin, 17f, p);
+                Vector3 strikePos;
+                if (target != null)
+                {
+                    strikePos = target.transform.position;
+                }
+                else
+                {
+                    float ang = (p * (360f / pillars) + Random.Range(-25f, 25f)) * Mathf.Deg2Rad;
+                    strikePos = origin + new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)) * Random.Range(3.8f, 7.5f);
+                }
+                strikePos.y = 0f;
+
+                Material pillarMat = evo ? _thunderPillarMat : _flamePillarMat;
+                SpawnVfx(ProceduralVfxMeshes.GetTornadoCone(), pillarMat, strikePos, Quaternion.identity,
+                    new Vector3(blastR * 0.34f, 4.6f, blastR * 0.34f),
+                    new Vector3(blastR * 0.92f, 5.6f, blastR * 0.92f),
+                    720f, 0.32f);
+
+                if (FeelAndVfxManager.Instance != null)
+                {
+                    Color boltCol = evo ? Palette.AccentEvoGold : Palette.AccentDanger;
+                    FeelAndVfxManager.Instance.PlayChainLightningArc(strikePos + Vector3.up * 8.5f, strikePos + Vector3.up * 0.15f, boltCol, true);
+                }
+
+                TriggerAreaBurst(strikePos, blastR, dmg, evo ? Palette.AccentEvoGold : Palette.AccentDanger, 11f * KnockbackMultiplier, DamageSourceId.WeaponFlamePillar);
+
+                if (evo)
+                {
+                    float stunRSq = (blastR + 0.8f) * (blastR + 0.8f);
+                    for (int i = 0; i < wolves.Count; i++)
+                    {
+                        var w = wolves[i];
+                        if (w == null || w.IsDead) continue;
+                        Vector3 d = w.transform.position - strikePos;
+                        d.y = 0f;
+                        if (d.sqrMagnitude <= stunRSq) w.ApplyStun(0.85f);
+                    }
+
+                    int chained = 0;
+                    float chainRSq = 6.2f * 6.2f;
+                    for (int i = wolves.Count - 1; i >= 0 && chained < 4; i--)
+                    {
+                        if (i >= wolves.Count) continue;
+                        var w = wolves[i];
+                        if (w == null || w.IsDead || w == target) continue;
+                        Vector3 d = w.transform.position - strikePos;
+                        d.y = 0f;
+                        if (d.sqrMagnitude > 0.25f && d.sqrMagnitude <= chainRSq)
+                        {
+                            if (FeelAndVfxManager.Instance != null)
+                            {
+                                FeelAndVfxManager.Instance.PlayChainLightningArc(strikePos, w.transform.position, Palette.AccentEvoGold);
+                            }
+                            w.ApplyStun(0.45f);
+                            float arcDmg = ComputeFinalHitDamage(w, dmg * 0.52f, out bool arcCrit);
+                            w.ApplyDamage(arcDmg, d.normalized, 4.5f, true, arcCrit, DamageSourceId.WeaponFlamePillar);
+                            chained++;
+                        }
+                    }
+                    if (chained > 0 && SynthAudioManager.Instance != null)
+                    {
+                        SynthAudioManager.Instance.PlayLightning(strikePos);
+                    }
+                }
+            }
+        }
+
+        WolfEntity FindPriorityPillarTarget(Vector3 origin, float maxRange, int strikeIndex)
+        {
+            var wolves = EnemyManager.Instance.ActiveWolves;
+            if (wolves.Count == 0) return null;
+            float maxSq = maxRange * maxRange;
+            WolfEntity best = null;
+            float bestScore = -1f;
+
+            for (int i = 0; i < wolves.Count; i++)
+            {
+                var w = wolves[i];
+                if (w == null || w.IsDead) continue;
+                Vector3 d = w.transform.position - origin;
+                d.y = 0f;
+                float sq = d.sqrMagnitude;
+                if (sq > maxSq) continue;
+
+                float dist = Mathf.Sqrt(sq);
+                float jitter = ((i * 37 + strikeIndex * 73) % 19) * 3.5f;
+                float score = w.CurrentHp * 0.45f + dist * 4.2f + (w.IsEliteOrBoss ? 140f : 0f) + jitter;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = w;
+                }
+            }
+            return best;
+        }
+
+        void DamageInRadius(Vector3 origin, float radius, float dmg, float kb, DamageSourceId source = DamageSourceId.RelicsAndEnv)
         {
             var wolves = EnemyManager.Instance.ActiveWolves;
             for (int i = wolves.Count - 1; i >= 0; i--)
@@ -944,7 +1730,7 @@ namespace RedHoodSurvivor
                 {
                     Vector3 pushDir = delta.sqrMagnitude > 0.001f ? delta.normalized : Vector3.forward;
                     float finalDmg = ComputeFinalHitDamage(w, dmg, out bool isCrit);
-                    w.ApplyDamage(finalDmg, pushDir, kb, true, isCrit);
+                    w.ApplyDamage(finalDmg, pushDir, kb, true, isCrit, source);
                     TryProcChainLightning(w, finalDmg);
                 }
             }

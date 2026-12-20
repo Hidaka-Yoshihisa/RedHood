@@ -11,6 +11,8 @@ namespace RedHoodSurvivor.Editor
             "RedHood/StorybookToonSurface",
             "RedHood/StorybookToonTextured",
             "RedHood/StorybookVfx",
+            "RedHood/StorybookParticleAdditive",
+            "RedHood/StorybookDistortion",
             "Sprites/Default"
         };
 

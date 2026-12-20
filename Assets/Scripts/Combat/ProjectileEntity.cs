@@ -10,7 +10,8 @@ namespace RedHoodSurvivor
         RicochetBasket,
         LobbedWine,
         SilverDagger,
-        AppleBomb
+        AppleBomb,
+        ChainSickle
     }
 
     /// <summary>
@@ -32,6 +33,9 @@ namespace RedHoodSurvivor
         private int _bouncesLeft;
         private int _pierceLeft;
         private bool _evolved;
+        private bool _sickleReturning;
+        private float _sickleCurveSign;
+        private DamageSourceId _damageSource = DamageSourceId.RelicsAndEnv;
         private float _zoneRadius;
         private float _zoneTickDmg;
         private float _zoneDuration;
@@ -52,6 +56,7 @@ namespace RedHoodSurvivor
         private Material _moonDaggerMat;
         private Material _appleMat;
         private Material _goldAppleMat;
+        private Material _crimsonScytheMat;
         private Material _trailMat;
 
         void Awake()
@@ -65,9 +70,9 @@ namespace RedHoodSurvivor
             _moonDaggerMat = ToonMaterialFactory.CreateVfx(Palette.AccentMikiri, Palette.AccentEvoGold, 3, 9f, 0.98f);
             _appleMat = ToonMaterialFactory.CreateToon(Palette.RedHoodPrimary, 1.6f, 0.35f, Palette.RedHoodPrimary * 0.35f);
             _goldAppleMat = ToonMaterialFactory.CreateToon(Palette.AccentEvoGold, 1.6f, 0.45f, Palette.AccentEvoGold * 0.6f);
+            _crimsonScytheMat = ToonMaterialFactory.CreateVfx(Palette.AccentDanger, Palette.AccentEvoGold, 0, 7.5f, 0.96f, 3.05f, true);
 
-            _trailMat = new Material(Shader.Find("Sprites/Default"));
-            _trailMat.mainTexture = ProceduralVfxMeshes.GetSparkSpriteTexture();
+            _trailMat = ToonMaterialFactory.CreateParticleMaterial(ProceduralVfxMeshes.GetStreakTexture(), 1.95f, true);
 
             var meshGo = new GameObject("ProjMesh");
             meshGo.transform.SetParent(transform, false);
@@ -103,6 +108,14 @@ namespace RedHoodSurvivor
             _onSpawnZone = null;
             _onAppleExplode = null;
             _hitWolves.Clear();
+            _damageSource = mode switch
+            {
+                ProjectileMode.KiOrb => DamageSourceId.WeaponKiWave,
+                ProjectileMode.KiBeam => DamageSourceId.WeaponKiWave,
+                ProjectileMode.RicochetBasket => DamageSourceId.WeaponBasket,
+                ProjectileMode.SilverDagger => DamageSourceId.WeaponSilverDagger,
+                _ => DamageSourceId.RelicsAndEnv
+            };
 
             if (_renderer != null && _filter != null)
             {
@@ -155,6 +168,7 @@ namespace RedHoodSurvivor
             _onSpawnZone = onSpawnZone;
             _onAppleExplode = null;
             _onRelease = onRelease;
+            _damageSource = DamageSourceId.WeaponWine;
             _hitWolves.Clear();
 
             if (_renderer != null && _filter != null)
@@ -183,6 +197,7 @@ namespace RedHoodSurvivor
             _onAppleExplode = onExplode;
             _onSpawnZone = null;
             _onRelease = onRelease;
+            _damageSource = DamageSourceId.WeaponAppleBomb;
             _hitWolves.Clear();
 
             if (_renderer != null && _filter != null)
@@ -195,6 +210,42 @@ namespace RedHoodSurvivor
             }
         }
 
+        public void SetupChainSickle(Vector3 startPos, Vector3 dir, float speed, float damage, float pullForce, float hitRadius, float life, float curveSign, bool evolved, System.Action<ProjectileEntity> onRelease)
+        {
+            _mode = ProjectileMode.ChainSickle;
+            startPos.y = 0.75f;
+            _startPos = startPos;
+            transform.position = startPos;
+            _dir = dir.sqrMagnitude > 0.001f ? dir.normalized : Vector3.forward;
+            _dir.y = 0f;
+            _dir.Normalize();
+            transform.rotation = Quaternion.LookRotation(_dir, Vector3.up);
+            _speed = speed;
+            _damage = damage;
+            _knockback = pullForce;
+            _hitRadius = hitRadius;
+            _totalLife = Mathf.Max(0.4f, life);
+            _remainingLife = _totalLife;
+            _evolved = evolved;
+            _sickleReturning = false;
+            _sickleCurveSign = curveSign;
+            _onRelease = onRelease;
+            _onSpawnZone = null;
+            _onAppleExplode = null;
+            _damageSource = DamageSourceId.WeaponChainSickle;
+            _hitWolves.Clear();
+
+            if (_renderer != null && _filter != null)
+            {
+                _filter.sharedMesh = ProceduralVfxMeshes.GetCrescentArc();
+                _renderer.sharedMaterial = evolved ? _crimsonScytheMat : _daggerMat;
+                _renderer.transform.localRotation = Quaternion.identity;
+                float s = hitRadius * (evolved ? 1.55f : 1.25f);
+                _renderer.transform.localScale = new Vector3(s, 1.15f, s);
+                ConfigureTrail(0.24f, evolved ? 0.34f : 0.24f, evolved ? Palette.AccentDanger : Palette.WolfSecondary, evolved ? Palette.AccentEvoGold : Palette.VfxCoreWhite);
+            }
+        }
+
         void ConfigureTrail(float time, float width, Color startCol, Color endCol)
         {
             if (_trail == null) return;
@@ -202,9 +253,9 @@ namespace RedHoodSurvivor
             _trail.time = time;
             _trail.startWidth = width;
             _trail.endWidth = 0.02f;
-            Color s = startCol;
-            s.a = 0.85f;
-            Color e = endCol;
+            Color s = startCol * 1.75f;
+            s.a = 0.88f;
+            Color e = endCol * 1.45f;
             e.a = 0f;
             _trail.startColor = s;
             _trail.endColor = e;
@@ -232,8 +283,12 @@ namespace RedHoodSurvivor
                         _onSpawnZone?.Invoke(_targetPos, _zoneRadius, _zoneTickDmg, _zoneDuration, _evolved);
                         if (FeelAndVfxManager.Instance != null)
                         {
-                            FeelAndVfxManager.Instance.PlayBurst(_targetPos + Vector3.up * 0.25f, _evolved ? Palette.AccentHellfire : Palette.AccentWine, 12);
-                            FeelAndVfxManager.Instance.PlayShockwaveRing(_targetPos, 0.6f, _zoneRadius * 1.9f, _evolved ? Palette.AccentHellfire : Palette.AccentWine, Palette.VfxCoreWhite, 0.24f);
+                            Color c = _evolved ? Palette.AccentHellfire : Palette.AccentWine;
+                            FeelAndVfxManager.Instance.PlayMagicCircle(_targetPos, 0.8f, _zoneRadius * 2.0f, c, Palette.VfxCoreWhite, 0.38f, 150f);
+                            FeelAndVfxManager.Instance.PlayImpactCrown(_targetPos, 0.6f, _zoneRadius * 1.45f, 1.25f, c, Palette.VfxCoreWhite, 0.25f);
+                            FeelAndVfxManager.Instance.PlayDirectionalSparks(_targetPos + Vector3.up * 0.35f, Vector3.zero, c, 10, 1.05f, 0.95f);
+                            FeelAndVfxManager.Instance.PlayStarGlitter(_targetPos + Vector3.up * 0.45f, c, 6, _zoneRadius * 0.45f, 0.95f);
+                            FeelAndVfxManager.Instance.PlayLightFlash(_targetPos, c, 4.2f, _zoneRadius * 2.2f, 0.16f);
                         }
                     }
                     else
@@ -248,6 +303,53 @@ namespace RedHoodSurvivor
             if (_remainingLife <= 0f)
             {
                 _onRelease?.Invoke(this);
+                return;
+            }
+
+            if (_mode == ProjectileMode.ChainSickle)
+            {
+                float u = 1f - Mathf.Clamp01(_remainingLife / _totalLife);
+                if (_renderer != null)
+                {
+                    _renderer.transform.Rotate(Vector3.up, 780f * dt, Space.World);
+                }
+
+                if (!_sickleReturning)
+                {
+                    if (u >= 0.48f)
+                    {
+                        _sickleReturning = true;
+                        _hitWolves.Clear();
+                    }
+                    else
+                    {
+                        float outSpeed = _speed * Mathf.Lerp(1.55f, 0.18f, Mathf.Clamp01(u / 0.48f));
+                        Vector3 side = Vector3.Cross(Vector3.up, _dir) * (_sickleCurveSign * _speed * 0.26f * Mathf.Cos((u / 0.48f) * Mathf.PI));
+                        transform.position += (_dir * outSpeed + side) * dt;
+                    }
+                }
+
+                if (_sickleReturning)
+                {
+                    Vector3 anchor = AutoAttackController.ActiveInstance != null
+                        ? AutoAttackController.ActiveInstance.transform.position
+                        : _startPos;
+                    anchor.y = 0.75f;
+                    Vector3 toAnchor = anchor - transform.position;
+                    float dist = toAnchor.magnitude;
+                    if (u > 0.62f && dist < 0.92f)
+                    {
+                        _onRelease?.Invoke(this);
+                        return;
+                    }
+                    float retU = Mathf.Clamp01((u - 0.48f) / 0.52f);
+                    float retSpeed = _speed * Mathf.Lerp(0.55f, 1.95f, retU);
+                    Vector3 retDir = dist > 0.01f ? toAnchor / dist : -_dir;
+                    _dir = new Vector3(retDir.x, 0f, retDir.z).normalized;
+                    transform.position += retDir * (retSpeed * dt);
+                }
+
+                CheckHits();
                 return;
             }
 
@@ -280,10 +382,42 @@ namespace RedHoodSurvivor
                 if ((wp - pos).sqrMagnitude <= r * r)
                 {
                     _hitWolves.Add(w);
-                    bool isCrit = false;
-                    float finalDmg = combat != null ? combat.ComputeFinalHitDamage(w, _damage, out isCrit) : _damage;
-                    w.ApplyDamage(finalDmg, _dir, _knockback, true, isCrit);
-                    combat?.TryProcChainLightning(w, finalDmg);
+                    if (_mode == ProjectileMode.ChainSickle)
+                    {
+                        bool forceReturnCrit = _evolved && _sickleReturning;
+                        bool isCrit = false;
+                        float baseHitDmg = _sickleReturning && _evolved ? _damage * 1.25f : _damage;
+                        float finalDmg = combat != null
+                            ? combat.ComputeFinalHitDamage(w, baseHitDmg, out isCrit, forceReturnCrit)
+                            : baseHitDmg;
+
+                        Vector3 pushDir = _dir;
+                        float pushForce = _knockback * 0.35f;
+                        if (_sickleReturning)
+                        {
+                            Vector3 playerPos = combat != null ? combat.transform.position : _startPos;
+                            playerPos.y = 0f;
+                            Vector3 inward = playerPos - wp;
+                            inward.y = 0f;
+                            pushDir = inward.sqrMagnitude > 0.001f ? inward.normalized : _dir;
+                            pushForce = _knockback;
+                        }
+
+                        w.ApplyDamage(finalDmg, pushDir, pushForce, true, isCrit, _damageSource);
+                        combat?.TryProcChainLightning(w, finalDmg);
+                        if (_sickleReturning && FeelAndVfxManager.Instance != null && Random.value < 0.65f)
+                        {
+                            Color sc = _evolved ? Palette.AccentDanger : Palette.WolfSecondary;
+                            FeelAndVfxManager.Instance.PlayDirectionalSparks(wp + Vector3.up * 0.55f, pushDir, sc, 6, 0.95f, 0.9f);
+                            if (_evolved) FeelAndVfxManager.Instance.PlayStarGlitter(wp + Vector3.up * 0.65f, Palette.AccentEvoGold, 4, 0.45f, 0.9f);
+                        }
+                        continue;
+                    }
+
+                    bool stdCrit = false;
+                    float stdFinalDmg = combat != null ? combat.ComputeFinalHitDamage(w, _damage, out stdCrit) : _damage;
+                    w.ApplyDamage(stdFinalDmg, _dir, _knockback, true, stdCrit, _damageSource);
+                    combat?.TryProcChainLightning(w, stdFinalDmg);
 
                     if (_mode == ProjectileMode.SilverDagger)
                     {
@@ -333,12 +467,19 @@ namespace RedHoodSurvivor
         {
             if (FeelAndVfxManager.Instance != null)
             {
-                FeelAndVfxManager.Instance.PlayBurst(center + Vector3.up * 0.4f, Palette.AccentEvoGold, 10, 1.2f, 1.0f);
-                FeelAndVfxManager.Instance.PlayShockwaveRing(center, 0.6f, 5.2f, Palette.AccentEvoGold, Palette.VfxCoreWhite, 0.22f);
+                FeelAndVfxManager.Instance.PlayMagicCircle(center, 0.7f, 5.0f, Palette.AccentEvoGold, Palette.VfxCoreWhite, 0.30f, 175f);
+                FeelAndVfxManager.Instance.PlayImpactCrown(center, 0.6f, 3.8f, 1.3f, Palette.AccentEvoGold, Palette.VfxCoreWhite, 0.22f);
+                FeelAndVfxManager.Instance.PlayDistortionWave(center, 0.6f, 5.4f, 0.22f, Palette.AccentEvoGold);
+                FeelAndVfxManager.Instance.PlayDirectionalSparks(center + Vector3.up * 0.45f, Vector3.zero, Palette.AccentEvoGold, 11, 1.15f, 1.0f);
+                FeelAndVfxManager.Instance.PlayStarGlitter(center + Vector3.up * 0.55f, Palette.AccentEvoGold, 6, 0.9f, 0.95f);
+                FeelAndVfxManager.Instance.PlayLightFlash(center, Palette.AccentEvoGold, 4.6f, 7.2f, 0.16f);
+                FeelAndVfxManager.Instance.PlayGroundScorch(center, 2.1f, Palette.AccentEvoGold, 0.95f);
             }
-            if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayExplosion();
+            if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayExplosion(center);
 
             var wolves = EnemyManager.Instance.ActiveWolves;
+            bool hotSpice = AutoAttackController.ActiveInstance != null
+                         && AutoAttackController.ActiveInstance.HasRelic(RelicKind.RelicHotSpice);
             float blastR = 2.8f;
             for (int i = wolves.Count - 1; i >= 0; i--)
             {
@@ -348,7 +489,12 @@ namespace RedHoodSurvivor
                 delta.y = 0f;
                 if (delta.sqrMagnitude <= blastR * blastR)
                 {
-                    w.ApplyDamage(_damage * 0.65f, delta.sqrMagnitude > 0.001f ? delta.normalized : Vector3.forward, _knockback * 0.6f);
+                    if (hotSpice)
+                    {
+                        w.ApplyVulnerable(5f);
+                        w.ApplySlow(0.75f, 5f);
+                    }
+                    w.ApplyDamage(_damage * 0.65f, delta.sqrMagnitude > 0.001f ? delta.normalized : Vector3.forward, _knockback * 0.6f, true, false, _damageSource);
                 }
             }
         }

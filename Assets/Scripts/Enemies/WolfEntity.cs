@@ -19,23 +19,57 @@ namespace RedHoodSurvivor
         public int XpReward { get; private set; }
         public AiPhase Phase { get; private set; }
         public bool IsDead { get; private set; }
-        public bool IsEliteOrBoss => Kind == WolfKind.ArmoredBrute || Kind == WolfKind.HowlerShaman || Kind == WolfKind.GoldenTreasureWolf || Kind == WolfKind.GrannyMidBoss || Kind == WolfKind.AlphaBoss;
-        public bool IsBoss => Kind == WolfKind.GrannyMidBoss || Kind == WolfKind.AlphaBoss;
+        public bool IsMidBoss => Kind == WolfKind.LumberBruteMidBoss
+                              || Kind == WolfKind.GrannyMidBoss
+                              || Kind == WolfKind.TwinFangMidBoss;
+        public bool IsBoss => IsMidBoss || Kind == WolfKind.AlphaBoss;
+        public bool IsEliteOrBoss => IsBoss
+                                  || Kind == WolfKind.ArmoredBrute
+                                  || Kind == WolfKind.HowlerShaman
+                                  || Kind == WolfKind.GoldenTreasureWolf
+                                  || Kind == WolfKind.PackBannerLeader
+                                  || Kind == WolfKind.FrostHound
+                                  || Kind == WolfKind.ReaperWolf;
         public bool IsDangerActive => Phase == AiPhase.Windup || Phase == AiPhase.Lunge;
         public bool IsLunging => Phase == AiPhase.Lunge && !IsDead;
+        public bool IsStunned => _stunTimer > 0f;
+        public bool IsVulnerable => _vulnTimer > 0f;
+        public bool HasCommanderBuff => _commanderBuffTimer > 0f;
+        public Vector3 KnockbackVelocity => _knockbackVel;
+        public bool IsFlyingFromKnockback => _knockbackVel.sqrMagnitude > 18f;
+        public float BilliardCooldown { get; set; }
+
+        public float TelegraphHalfWidth => Kind switch
+        {
+            WolfKind.LumberBruteMidBoss => HitRadius * 2.25f,
+            WolfKind.FrostHound => HitRadius * 0.88f,
+            _ => HitRadius
+        };
+
+        public float EffectiveLungeHitRadius => Kind == WolfKind.LumberBruteMidBoss
+            ? TelegraphHalfWidth * 0.72f
+            : HitRadius;
 
         public float LungeSpeed => Kind switch
         {
+            WolfKind.FrostHound => 22.5f,
+            WolfKind.ReaperWolf => 20.6f,
+            WolfKind.TwinFangMidBoss => 20.2f,
             WolfKind.AlphaBoss => 20f,
             WolfKind.ShadowStalker => 18.8f,
             WolfKind.HowlerShaman => 17.5f,
+            WolfKind.LumberBruteMidBoss => 17.2f,
             _ => 16.2f
         };
 
         public float LungeDuration => Kind switch
         {
+            WolfKind.FrostHound => 0.60f,
             WolfKind.AlphaBoss => 0.56f,
             WolfKind.HowlerShaman => 0.52f,
+            WolfKind.LumberBruteMidBoss => 0.52f,
+            WolfKind.TwinFangMidBoss => 0.50f,
+            WolfKind.ReaperWolf => 0.48f,
             _ => 0.45f
         };
 
@@ -58,6 +92,17 @@ namespace RedHoodSurvivor
         private float _weaveSeed;
         private float _hitFlashTimer;
         private Color _hitFlashColor = Palette.VfxCoreWhite;
+        private float _stunTimer;
+        private float _slowTimer;
+        private float _slowFactor = 1f;
+        private float _vulnTimer;
+        private float _bleedTimer;
+        private float _bleedTickTimer;
+        private float _bleedDps;
+        private float _commanderBuffTimer;
+        private float _auraPulseTimer;
+        private float _auraRingVfxTimer;
+        private float _shadowBlinkTimer;
         private Renderer[] _bodyRenderers;
         private MaterialPropertyBlock _hitMpb;
         private bool _flashApplied;
@@ -74,6 +119,18 @@ namespace RedHoodSurvivor
             _lungeCooldown = UnityEngine.Random.Range(1.8f, 3.6f);
             _weaveSeed = UnityEngine.Random.Range(0f, 10f);
             _hitFlashTimer = 0f;
+            _stunTimer = 0f;
+            _slowTimer = 0f;
+            _slowFactor = 1f;
+            _vulnTimer = 0f;
+            _bleedTimer = 0f;
+            _bleedTickTimer = 0f;
+            _bleedDps = 0f;
+            _commanderBuffTimer = 0f;
+            _auraPulseTimer = 0.2f;
+            _auraRingVfxTimer = 0.4f;
+            _shadowBlinkTimer = UnityEngine.Random.Range(2.0f, 3.2f);
+            BilliardCooldown = 0f;
             PlayerWasInTelegraph = false;
             HitPlayerThisLunge = false;
             HasBeenGrazedThisLunge = false;
@@ -149,6 +206,54 @@ namespace RedHoodSurvivor
                     XpReward = 28;
                     break;
 
+                case WolfKind.LumberBruteMidBoss:
+                    MaxHp = 430f * hpScale;
+                    MoveSpeed = 3.9f * speedMult;
+                    ContactDamage = 24f * dmgMult;
+                    HitRadius = 1.52f;
+                    XpReward = 28;
+                    break;
+
+                case WolfKind.TwinFangMidBoss:
+                    MaxHp = 290f * hpScale;
+                    MoveSpeed = 5.1f * speedMult;
+                    ContactDamage = 20f * dmgMult;
+                    HitRadius = 1.25f;
+                    XpReward = 20;
+                    break;
+
+                case WolfKind.BomberPup:
+                    MaxHp = 19f * hpScale;
+                    MoveSpeed = 5.6f * speedMult;
+                    ContactDamage = 15f * dmgMult;
+                    HitRadius = 0.56f;
+                    XpReward = 3;
+                    break;
+
+                case WolfKind.PackBannerLeader:
+                    MaxHp = 88f * hpScale;
+                    MoveSpeed = 3.8f * speedMult;
+                    ContactDamage = 16f * dmgMult;
+                    HitRadius = 0.88f;
+                    XpReward = 8;
+                    break;
+
+                case WolfKind.FrostHound:
+                    MaxHp = 54f * hpScale;
+                    MoveSpeed = 4.5f * speedMult;
+                    ContactDamage = 15f * dmgMult;
+                    HitRadius = 0.74f;
+                    XpReward = 5;
+                    break;
+
+                case WolfKind.ReaperWolf:
+                    MaxHp = 78f * hpScale;
+                    MoveSpeed = 5.4f * speedMult;
+                    ContactDamage = 19f * dmgMult;
+                    HitRadius = 0.76f;
+                    XpReward = 7;
+                    break;
+
                 case WolfKind.AlphaBoss:
                     MaxHp = 1450f * hpScale;
                     MoveSpeed = 4.9f * speedMult;
@@ -171,8 +276,57 @@ namespace RedHoodSurvivor
             {
                 _rig.TelegraphLine.gameObject.SetActive(false);
                 _rig.TelegraphLine.localPosition = new Vector3(0f, 0.03f, LungeDistance * 0.5f);
-                _rig.TelegraphLine.localScale = new Vector3(HitRadius * 2f, 0.02f, LungeDistance);
+                _rig.TelegraphLine.localScale = new Vector3(TelegraphHalfWidth * 2f, 0.02f, LungeDistance);
             }
+        }
+
+        public void SyncInitialLungeCooldown(float seconds)
+        {
+            _lungeCooldown = seconds;
+        }
+
+        public void ApplyStun(float seconds)
+        {
+            if (IsDead || seconds <= 0f) return;
+            float dur = IsBoss ? seconds * 0.45f : seconds;
+            _stunTimer = Mathf.Max(_stunTimer, dur);
+            if (Phase == AiPhase.Windup)
+            {
+                Phase = AiPhase.Chase;
+                _lungeCooldown = Mathf.Max(_lungeCooldown, 1.4f);
+                if (_rig != null && _rig.TelegraphLine != null) _rig.TelegraphLine.gameObject.SetActive(false);
+            }
+        }
+
+        public void ApplySlow(float speedMultiplier, float seconds)
+        {
+            if (IsDead || seconds <= 0f) return;
+            float clamped = Mathf.Clamp(speedMultiplier, 0.35f, 1f);
+            if (_slowTimer <= 0f || clamped < _slowFactor)
+            {
+                _slowFactor = clamped;
+            }
+            _slowTimer = Mathf.Max(_slowTimer, seconds);
+        }
+
+        public void ApplyVulnerable(float seconds)
+        {
+            if (IsDead || seconds <= 0f) return;
+            _vulnTimer = Mathf.Max(_vulnTimer, seconds);
+        }
+
+        public void ApplyBleed(float dps, float seconds)
+        {
+            if (IsDead || seconds <= 0f || dps <= 0f) return;
+            _bleedDps = Mathf.Max(_bleedDps, dps);
+            _bleedTimer = Mathf.Max(_bleedTimer, seconds);
+            if (_bleedTickTimer <= 0f) _bleedTickTimer = 0.35f;
+        }
+
+        public void ApplyCommanderBuff(float seconds)
+        {
+            if (IsDead || seconds <= 0f) return;
+            _commanderBuffTimer = Mathf.Max(_commanderBuffTimer, seconds);
         }
 
         void ClearVisualChildren()
@@ -256,16 +410,113 @@ namespace RedHoodSurvivor
                 _knockbackVel = Vector3.Lerp(_knockbackVel, Vector3.zero, 1f - Mathf.Exp(-10f * dt));
             }
 
+            if (BilliardCooldown > 0f) BilliardCooldown -= dt;
+            if (_vulnTimer > 0f) _vulnTimer -= dt;
+            if (_commanderBuffTimer > 0f) _commanderBuffTimer -= dt;
+            if (_slowTimer > 0f)
+            {
+                _slowTimer -= dt;
+                if (_slowTimer <= 0f) _slowFactor = 1f;
+            }
+
+            if (_bleedTimer > 0f)
+            {
+                _bleedTimer -= dt;
+                _bleedTickTimer -= dt;
+                if (_bleedTickTimer <= 0f)
+                {
+                    _bleedTickTimer = 0.45f;
+                    ApplyDamage(_bleedDps * 0.45f, Vector3.zero, 0f, true, false, DamageSourceId.WeaponSilverShears);
+                    if (IsDead) return;
+                    if (FeelAndVfxManager.Instance != null)
+                    {
+                        FeelAndVfxManager.Instance.PlayBurst(transform.position + Vector3.up * 0.55f, Palette.RedHoodPrimary, 4, 0.8f, 0.7f, 1.8f);
+                    }
+                }
+            }
+
+            if (Kind == WolfKind.PackBannerLeader && _stunTimer <= 0f && EnemyManager.Instance != null)
+            {
+                _auraPulseTimer -= dt;
+                _auraRingVfxTimer -= dt;
+                if (_auraPulseTimer <= 0f)
+                {
+                    _auraPulseTimer = 0.45f;
+                    var wolves = EnemyManager.Instance.ActiveWolves;
+                    float rSq = 6.5f * 6.5f;
+                    Vector3 myPos = transform.position;
+                    for (int i = 0; i < wolves.Count; i++)
+                    {
+                        var ally = wolves[i];
+                        if (ally == null || ally.IsDead) continue;
+                        Vector3 d = ally.transform.position - myPos;
+                        d.y = 0f;
+                        if (d.sqrMagnitude <= rSq) ally.ApplyCommanderBuff(0.75f);
+                    }
+                }
+                if (_auraRingVfxTimer <= 0f)
+                {
+                    _auraRingVfxTimer = 1.85f;
+                    if (FeelAndVfxManager.Instance != null)
+                    {
+                        FeelAndVfxManager.Instance.PlayShockwaveRing(transform.position, 0.9f, 6.4f, Palette.AccentAura, Palette.RedHoodPrimary, 0.30f);
+                    }
+                }
+            }
+
+            if (_stunTimer > 0f)
+            {
+                _stunTimer -= dt;
+                ClampWolfToArena(player);
+                AnimateGait(dt, 0.05f, baseScale);
+                return;
+            }
+
+            float effectiveSpeed = MoveSpeed * _slowFactor * (_commanderBuffTimer > 0f ? 1.25f : 1f);
+
             bool canTelegraph = Kind == WolfKind.Lunge
                              || Kind == WolfKind.ShadowStalker
                              || Kind == WolfKind.HowlerShaman
+                             || Kind == WolfKind.FrostHound
+                             || Kind == WolfKind.ReaperWolf
+                             || Kind == WolfKind.LumberBruteMidBoss
                              || Kind == WolfKind.GrannyMidBoss
+                             || Kind == WolfKind.TwinFangMidBoss
                              || Kind == WolfKind.AlphaBoss;
 
             if (Phase == AiPhase.Chase)
             {
                 _lungeCooldown -= dt;
                 Vector3 moveDir = dir;
+
+                if (Kind == WolfKind.ReaperWolf)
+                {
+                    _shadowBlinkTimer -= dt;
+                    if (_shadowBlinkTimer <= 0f && dist > 4.6f)
+                    {
+                        _shadowBlinkTimer = 4.6f;
+                        Vector3 oldPos = transform.position;
+                        Vector3 flankSide = Vector3.Cross(Vector3.up, player.FacingDirection) * ((_weaveSeed > 5f) ? 1f : -1f);
+                        Vector3 blinkPos = player.transform.position - player.FacingDirection * 3.8f + flankSide * 2.8f;
+                        blinkPos.y = 0f;
+                        float lim = Mathf.Max(4f, player.ArenaRadius - 0.8f);
+                        if (blinkPos.sqrMagnitude > lim * lim) blinkPos = blinkPos.normalized * lim;
+                        transform.position = blinkPos;
+
+                        if (FeelAndVfxManager.Instance != null)
+                        {
+                            FeelAndVfxManager.Instance.PlayBurst(oldPos + Vector3.up * 0.5f, Palette.AccentHellfire, 10, 1.1f, 1.0f, 2.0f);
+                            FeelAndVfxManager.Instance.PlayBurst(blinkPos + Vector3.up * 0.5f, Palette.AccentDanger, 12, 1.2f, 1.05f, 2.1f);
+                            FeelAndVfxManager.Instance.PlayShockwaveRing(blinkPos, 0.4f, 3.2f, Palette.AccentDanger, Palette.AccentHellfire, 0.20f);
+                        }
+
+                        Vector3 postBlinkToPlayer = player.transform.position - blinkPos;
+                        postBlinkToPlayer.y = 0f;
+                        dist = postBlinkToPlayer.magnitude;
+                        dir = dist > 0.001f ? postBlinkToPlayer / dist : Vector3.forward;
+                        _lungeCooldown = 0f;
+                    }
+                }
 
                 if (Kind == WolfKind.ShadowStalker && dist > 2.6f)
                 {
@@ -278,19 +529,29 @@ namespace RedHoodSurvivor
                     Vector3 perp = Vector3.Cross(Vector3.up, dir) * ((_weaveSeed > 5f) ? 1f : -1f);
                     moveDir = (dir * 0.35f + perp * 0.85f).normalized;
                 }
+                else if (Kind == WolfKind.FrostHound && dist < 9.5f && dist > 3.4f)
+                {
+                    Vector3 perp = Vector3.Cross(Vector3.up, dir) * ((_weaveSeed > 5f) ? 1f : -1f);
+                    float radial = dist < 5.6f ? -0.45f : 0.20f;
+                    moveDir = (dir * radial + perp * 0.90f).normalized;
+                }
 
-                transform.position += moveDir * (MoveSpeed * dt);
+                transform.position += moveDir * (effectiveSpeed * dt);
                 FaceDirection(dir, dt);
 
-                float triggerRange = Kind == WolfKind.HowlerShaman ? 12.0f : 10.5f;
-                if (canTelegraph && _lungeCooldown <= 0f && dist < triggerRange && dist > 2.2f)
+                float triggerRange = Kind == WolfKind.FrostHound ? 13.5f : (Kind == WolfKind.HowlerShaman ? 12.0f : 10.8f);
+                if (canTelegraph && _lungeCooldown <= 0f && dist < triggerRange && dist > 2.0f)
                 {
                     Phase = AiPhase.Windup;
                     _phaseTimer = Kind switch
                     {
+                        WolfKind.ReaperWolf => 0.56f,
                         WolfKind.ShadowStalker => 0.58f,
+                        WolfKind.TwinFangMidBoss => 0.62f,
                         WolfKind.AlphaBoss => 0.64f,
+                        WolfKind.FrostHound => 0.72f,
                         WolfKind.HowlerShaman => 0.76f,
+                        WolfKind.LumberBruteMidBoss => 0.88f,
                         _ => 0.82f
                     };
                     _lungeDir = dir;
@@ -317,6 +578,10 @@ namespace RedHoodSurvivor
                     LungeStartPos = transform.position;
                     PrevPosition = transform.position;
                     if (_rig != null && _rig.TelegraphLine != null) _rig.TelegraphLine.gameObject.SetActive(false);
+                    if (Kind == WolfKind.FrostHound && FeelAndVfxManager.Instance != null)
+                    {
+                        FeelAndVfxManager.Instance.PlayBurst(transform.position + Vector3.up * 0.5f, Palette.AccentMikiri, 10, 1.3f, 0.95f, 2.0f);
+                    }
                 }
             }
             else if (Phase == AiPhase.Lunge)
@@ -326,29 +591,31 @@ namespace RedHoodSurvivor
                 _phaseTimer -= dt;
                 if (_phaseTimer <= 0f)
                 {
+                    if (Kind == WolfKind.LumberBruteMidBoss && FeelAndVfxManager.Instance != null)
+                    {
+                        FeelAndVfxManager.Instance.PlayShockwaveRing(transform.position, 1.0f, 5.8f, Palette.AccentDanger, Palette.VfxCoreWhite, 0.25f);
+                        FeelAndVfxManager.Instance.PlayGroundScorch(transform.position, 2.4f, Palette.AccentDanger, 1.1f);
+                    }
                     Phase = AiPhase.Chase;
                     _lungeCooldown = Kind switch
                     {
+                        WolfKind.TwinFangMidBoss => 2.2f,
+                        WolfKind.ReaperWolf => 2.3f,
                         WolfKind.ShadowStalker => 2.3f,
                         WolfKind.AlphaBoss => 2.3f,
+                        WolfKind.FrostHound => 2.6f,
+                        WolfKind.LumberBruteMidBoss => 2.8f,
                         WolfKind.HowlerShaman => 2.9f,
                         _ => 3.3f
                     };
                 }
             }
 
-            Vector3 p = transform.position;
-            p.y = 0f;
-            float maxR = Mathf.Max(4f, player.ArenaRadius - 0.3f);
-            if (p.sqrMagnitude > maxR * maxR)
-            {
-                p = p.normalized * maxR;
-            }
-            transform.position = p;
+            ClampWolfToArena(player);
 
             AnimateGait(dt, Phase == AiPhase.Windup ? 0.2f : 1f, baseScale);
 
-            float hitSum = HitRadius + 0.45f;
+            float hitSum = (Phase == AiPhase.Lunge ? EffectiveLungeHitRadius : HitRadius) + 0.45f;
             float playerDistSq = Phase == AiPhase.Lunge
                 ? DistanceSqPointToSegmentXZ(player.transform.position, PrevPosition, transform.position)
                 : (player.transform.position - transform.position).sqrMagnitude;
@@ -364,8 +631,24 @@ namespace RedHoodSurvivor
                     {
                         ApplyDamage(combat.ContactThornsDamage, -dir, 9f);
                     }
+                    if (Kind == WolfKind.BomberPup && !IsDead)
+                    {
+                        ApplyDamage(CurrentHp + 999f, -dir, 6f, false, false);
+                    }
                 }
             }
+        }
+
+        void ClampWolfToArena(RedHoodController player)
+        {
+            Vector3 p = transform.position;
+            p.y = 0f;
+            float maxR = Mathf.Max(4f, player.ArenaRadius - 0.3f);
+            if (p.sqrMagnitude > maxR * maxR)
+            {
+                p = p.normalized * maxR;
+            }
+            transform.position = p;
         }
 
         public bool IsPointInTelegraph(Vector3 point)
@@ -379,7 +662,7 @@ namespace RedHoodSurvivor
             Vector3 right = Vector3.Cross(Vector3.up, dir);
             float along = Vector3.Dot(rel, dir);
             float perp = Mathf.Abs(Vector3.Dot(rel, right));
-            return along >= -HitRadius && along <= LungeDistance + HitRadius && perp <= HitRadius + 0.45f;
+            return along >= -HitRadius && along <= LungeDistance + HitRadius && perp <= TelegraphHalfWidth + 0.45f;
         }
 
         static float DistanceSqPointToSegmentXZ(Vector3 p, Vector3 a, Vector3 b)
@@ -423,9 +706,12 @@ namespace RedHoodSurvivor
             }
         }
 
-        public void ApplyDamage(float amount, Vector3 knockbackDir, float knockbackForce, bool allowExecute = true, bool isCrit = false)
+        public void ApplyDamage(float amount, Vector3 knockbackDir, float knockbackForce, bool allowExecute = true, bool isCrit = false, DamageSourceId source = DamageSourceId.RelicsAndEnv)
         {
             if (IsDead) return;
+            if (_vulnTimer > 0f) amount *= 1.30f;
+            float dealt = Mathf.Min(Mathf.Max(0f, CurrentHp), Mathf.Max(0f, amount));
+            if (dealt > 0f) CombatDamageTracker.RecordDamage(source, dealt);
             CurrentHp -= amount;
             _hitFlashTimer = 0.085f;
             _hitFlashColor = isCrit ? Palette.AccentEvoGold * 1.35f : Palette.VfxCoreWhite * 0.90f;
@@ -443,6 +729,7 @@ namespace RedHoodSurvivor
                 var combat = AutoAttackController.ActiveInstance;
                 if (combat != null && combat.HasExecutionerRelic)
                 {
+                    CombatDamageTracker.RecordDamage(DamageSourceId.RelicsAndEnv, CurrentHp);
                     CurrentHp = 0f;
                     combat.NotifyRelicExecution(transform.position);
                 }

@@ -33,8 +33,19 @@ namespace RedHoodSurvivor
             (a, b) => a.transform.position.x.CompareTo(b.transform.position.x);
 
         private static readonly float[] MidBossTimes = { 45f, 90f, 135f };
-        private static readonly float[] MidBossHpScales = { 0.85f, 1.35f, 1.90f };
+        private static readonly float[] MidBossHpScales = { 0.85f, 1.35f, 1.85f };
         private static readonly float[] TreasureWolfTimes = { 28f, 68f, 112f, 154f };
+
+        private struct BilliardHitRecord
+        {
+            public WolfEntity Target;
+            public Vector3 Dir;
+            public float Force;
+            public float Damage;
+            public Vector3 MidPoint;
+        }
+
+        private readonly List<BilliardHitRecord> _pendingBilliardHits = new List<BilliardHitRecord>(16);
 
         void Awake()
         {
@@ -96,7 +107,7 @@ namespace RedHoodSurvivor
 
                 for (int i = 0; i < batch && _activeWolves.Count < maxWolves; i++)
                 {
-                    WolfKind kind = PickWaveWolfKind(progress);
+                    WolfKind kind = PickWaveWolfKind(progress, loop.ActiveDifficulty == DifficultyMode.CrimsonMoonHard);
                     SpawnWolf(kind, hpScale, diff.EnemySpeedMult, diff.EnemyDamageMult);
                 }
             }
@@ -120,16 +131,34 @@ namespace RedHoodSurvivor
                 }
             }
 
-            // Mid-boss (3 waves) & Alpha boss milestones
+            // Mid-boss (3 distinct stages: 45s LumberBrute, 90s Granny, 135s TwinFang pair) & Alpha boss milestones
             if (_midBossStage < MidBossTimes.Length && elapsed >= MidBossTimes[_midBossStage])
             {
-                float bossHp = MidBossHpScales[_midBossStage] * diff.EnemyHpMult;
+                int stageIndex = _midBossStage;
+                float bossHp = MidBossHpScales[stageIndex] * diff.EnemyHpMult;
                 _midBossStage++;
-                _activeBoss = SpawnWolf(WolfKind.GrannyMidBoss, bossHp, diff.EnemySpeedMult, diff.EnemyDamageMult);
+
+                string spawnBanner;
+                if (stageIndex == 0)
+                {
+                    _activeBoss = SpawnWolf(WolfKind.LumberBruteMidBoss, bossHp, diff.EnemySpeedMult, diff.EnemyDamageMult);
+                    spawnBanner = "木こり鎧の暴走巨狼出現！";
+                }
+                else if (stageIndex == 1)
+                {
+                    _activeBoss = SpawnWolf(WolfKind.GrannyMidBoss, bossHp, diff.EnemySpeedMult, diff.EnemyDamageMult);
+                    spawnBanner = "おばあちゃん変装オオカミ出現！";
+                }
+                else
+                {
+                    _activeBoss = SpawnTwinFangPair(bossHp, diff.EnemySpeedMult, diff.EnemyDamageMult);
+                    spawnBanner = "双影の紅狼・ツインファング出現！";
+                }
+
                 if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayWolfHowl();
                 if (FeelAndVfxManager.Instance != null)
                 {
-                    FeelAndVfxManager.Instance.SpawnFloatingText(_player.transform.position + Vector3.up * 2.2f, "おばあちゃん変装オオカミ出現！", Palette.AccentDanger, 1.35f);
+                    FeelAndVfxManager.Instance.SpawnFloatingText(_player.transform.position + Vector3.up * 2.2f, spawnBanner, Palette.AccentDanger, 1.35f);
                 }
             }
 
@@ -152,10 +181,31 @@ namespace RedHoodSurvivor
 
             if (_activeBoss != null && !_activeBoss.IsDead)
             {
-                string title = _activeBoss.Kind == WolfKind.AlphaBoss
-                    ? (loop.ActiveDifficulty == DifficultyMode.CrimsonMoonHard ? "紅月の覇王・ビッグバッドウルフ" : "暴風のビッグ・バッド・ウルフ")
-                    : "おばあちゃん変装オオカミ";
-                loop.SetBossStatus(true, title, _activeBoss.CurrentHp / _activeBoss.MaxHp);
+                string title;
+                float hpRatio;
+                if (_activeBoss.Kind == WolfKind.AlphaBoss)
+                {
+                    title = loop.ActiveDifficulty == DifficultyMode.CrimsonMoonHard
+                        ? "紅月の覇王・ビッグバッドウルフ"
+                        : "暴風のビッグ・バッド・ウルフ";
+                    hpRatio = _activeBoss.CurrentHp / _activeBoss.MaxHp;
+                }
+                else if (_activeBoss.Kind == WolfKind.LumberBruteMidBoss)
+                {
+                    title = "木こり鎧の暴走巨狼";
+                    hpRatio = _activeBoss.CurrentHp / _activeBoss.MaxHp;
+                }
+                else if (_activeBoss.Kind == WolfKind.TwinFangMidBoss)
+                {
+                    title = "双影の紅狼・ツインファング";
+                    hpRatio = GetCombinedBossHpRatio(WolfKind.TwinFangMidBoss);
+                }
+                else
+                {
+                    title = "おばあちゃん変装オオカミ";
+                    hpRatio = _activeBoss.CurrentHp / _activeBoss.MaxHp;
+                }
+                loop.SetBossStatus(true, title, hpRatio);
             }
             else
             {
@@ -171,11 +221,16 @@ namespace RedHoodSurvivor
                 w.TickWolf(dt, _player);
             }
 
-            // 1D X-axis Sweep-and-Prune crowd separation (zero-GC, handles 300+ wolves across waves)
+            // 1D X-axis Sweep-and-Prune crowd separation + RelicBilliardChain pinball impacts
             int total = _activeWolves.Count;
             if (total > 1)
             {
                 _activeWolves.Sort(CompareWolfX);
+                var combat = AutoAttackController.ActiveInstance;
+                bool hasBilliard = combat != null && combat.HasRelic(RelicKind.RelicBilliardChain);
+                float dmgMult = combat != null ? combat.DamageMultiplier : 1f;
+                _pendingBilliardHits.Clear();
+
                 float maxArenaR = (_player != null ? _player.ArenaRadius : 28.0f) - 0.3f;
                 float maxArenaRSq = maxArenaR * maxArenaR;
                 for (int i = 0; i < total; i++)
@@ -204,35 +259,84 @@ namespace RedHoodSurvivor
                             if (posB.sqrMagnitude > maxArenaRSq) posB = posB.normalized * maxArenaR;
                             a.transform.position = posA;
                             b.transform.position = posB;
+
+                            if (hasBilliard && _pendingBilliardHits.Count < 16)
+                            {
+                                if (a.IsFlyingFromKnockback && b.BilliardCooldown <= 0f)
+                                {
+                                    b.BilliardCooldown = 0.22f;
+                                    float speed = a.KnockbackVelocity.magnitude;
+                                    _pendingBilliardHits.Add(new BilliardHitRecord
+                                    {
+                                        Target = b,
+                                        Dir = new Vector3(dx / d, 0f, dz / d),
+                                        Force = speed * 0.68f,
+                                        Damage = (24f + speed * 1.65f) * dmgMult,
+                                        MidPoint = (posA + posB) * 0.5f
+                                    });
+                                }
+                                else if (b.IsFlyingFromKnockback && a.BilliardCooldown <= 0f)
+                                {
+                                    a.BilliardCooldown = 0.22f;
+                                    float speed = b.KnockbackVelocity.magnitude;
+                                    _pendingBilliardHits.Add(new BilliardHitRecord
+                                    {
+                                        Target = a,
+                                        Dir = new Vector3(-dx / d, 0f, -dz / d),
+                                        Force = speed * 0.68f,
+                                        Damage = (24f + speed * 1.65f) * dmgMult,
+                                        MidPoint = (posA + posB) * 0.5f
+                                    });
+                                }
+                            }
                         }
+                    }
+                }
+
+                for (int h = 0; h < _pendingBilliardHits.Count; h++)
+                {
+                    var rec = _pendingBilliardHits[h];
+                    if (rec.Target == null || rec.Target.IsDead) continue;
+                    rec.Target.ApplyDamage(rec.Damage, rec.Dir, rec.Force);
+                    if (FeelAndVfxManager.Instance != null)
+                    {
+                        FeelAndVfxManager.Instance.PlayBurst(rec.MidPoint + Vector3.up * 0.5f, Palette.WolfSecondary, 6, 1.15f, 0.85f, 1.9f);
                     }
                 }
             }
         }
 
-        WolfKind PickWaveWolfKind(float progress)
+        WolfKind PickWaveWolfKind(float progress, bool crimsonHard)
         {
             float r = UnityEngine.Random.value;
             if (progress < 0.22f)
             {
-                if (r < 0.32f) return WolfKind.SwarmPup;
-                if (r < 0.50f) return WolfKind.Lunge;
+                if (r < 0.26f) return WolfKind.SwarmPup;
+                if (r < 0.38f) return WolfKind.BomberPup;
+                if (r < 0.56f) return WolfKind.Lunge;
                 return WolfKind.Hungry;
             }
             if (progress < 0.55f)
             {
-                if (r < 0.24f) return WolfKind.SwarmPup;
+                if (r < 0.18f) return WolfKind.SwarmPup;
+                if (r < 0.30f) return WolfKind.BomberPup;
                 if (r < 0.46f) return WolfKind.Lunge;
-                if (r < 0.62f) return WolfKind.ShadowStalker;
-                if (r < 0.74f) return WolfKind.ArmoredBrute;
+                if (r < 0.60f) return WolfKind.ShadowStalker;
+                if (r < 0.72f) return WolfKind.FrostHound;
+                if (r < 0.82f) return WolfKind.ArmoredBrute;
+                if (r < 0.88f) return WolfKind.PackBannerLeader;
                 return WolfKind.Hungry;
             }
 
-            if (r < 0.22f) return WolfKind.SwarmPup;
+            if (r < 0.15f) return WolfKind.SwarmPup;
+            if (r < 0.27f) return WolfKind.BomberPup;
             if (r < 0.40f) return WolfKind.Lunge;
-            if (r < 0.58f) return WolfKind.ShadowStalker;
-            if (r < 0.74f) return WolfKind.ArmoredBrute;
-            if (r < 0.88f) return WolfKind.HowlerShaman;
+            if (r < 0.53f) return WolfKind.ShadowStalker;
+            if (r < 0.66f) return WolfKind.FrostHound;
+            if (r < 0.77f) return WolfKind.ArmoredBrute;
+            if (r < 0.86f) return WolfKind.HowlerShaman;
+            if (r < 0.93f) return WolfKind.PackBannerLeader;
+            if (progress >= 0.72f || crimsonHard) return WolfKind.ReaperWolf;
             return WolfKind.Hungry;
         }
 
@@ -277,14 +381,44 @@ namespace RedHoodSurvivor
             return wolf;
         }
 
+        public WolfEntity SpawnTwinFangPair(float hpScale, float speedMult = 1f, float dmgMult = 1f)
+        {
+            Vector3 center = _player != null ? _player.transform.position : Vector3.zero;
+            float baseAngle = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+            float radius = Mathf.Lerp(SpawnRadiusMin, SpawnRadiusMax, 0.45f);
+            float limit = _player != null ? _player.ArenaRadius - 0.8f : 27.2f;
+
+            WolfEntity first = null;
+            for (int t = 0; t < 2; t++)
+            {
+                float ang = baseAngle + (t == 0 ? -0.68f : 0.68f);
+                Vector3 spawnPos = center + new Vector3(Mathf.Cos(ang) * radius, 0f, Mathf.Sin(ang) * radius);
+                if (spawnPos.sqrMagnitude > limit * limit) spawnPos = spawnPos.normalized * limit;
+                spawnPos.y = 0f;
+
+                var wolf = _wolfPool.Get();
+                wolf.transform.position = spawnPos;
+                wolf.Initialize(WolfKind.TwinFangMidBoss, hpScale, speedMult, dmgMult, OnWolfKilled);
+                wolf.SyncInitialLungeCooldown(1.25f);
+                _activeWolves.Add(wolf);
+                if (t == 0) first = wolf;
+            }
+            return first;
+        }
+
         void OnWolfKilled(WolfEntity wolf)
         {
             _activeWolves.Remove(wolf);
             Vector3 deathPos = wolf.transform.position;
             int xp = wolf.XpReward;
+            float deadMaxHp = wolf.MaxHp;
             WolfKind kind = wolf.Kind;
             bool wasAlpha = kind == WolfKind.AlphaBoss;
-            bool dropsChest = kind == WolfKind.GrannyMidBoss || kind == WolfKind.GoldenTreasureWolf;
+            bool wasMidBoss = wolf.IsMidBoss;
+            bool dropsChest = kind == WolfKind.LumberBruteMidBoss
+                           || kind == WolfKind.GrannyMidBoss
+                           || kind == WolfKind.GoldenTreasureWolf
+                           || (kind == WolfKind.TwinFangMidBoss && !HasLivingWolfOfKind(WolfKind.TwinFangMidBoss));
 
             if (_activeBoss == wolf) _activeBoss = FindBestActiveBoss();
             _wolfPool.Release(wolf);
@@ -292,9 +426,19 @@ namespace RedHoodSurvivor
             if (FeelAndVfxManager.Instance != null)
             {
                 bool isGolden = kind == WolfKind.GoldenTreasureWolf;
-                bool isBoss = wasAlpha || kind == WolfKind.GrannyMidBoss;
+                bool isBoss = wasAlpha || wasMidBoss;
                 FeelAndVfxManager.Instance.PlayEnemyDeathPop(deathPos, Palette.WolfSecondary, isGolden, isBoss);
             }
+
+            if (kind == WolfKind.BomberPup)
+            {
+                TriggerBomberPupExplosion(deathPos, deadMaxHp);
+            }
+            else if (kind == WolfKind.PackBannerLeader)
+            {
+                TriggerBannerBreakShock(deathPos);
+            }
+
             if (PickupManager.Instance != null)
             {
                 PickupManager.Instance.SpawnXpGem(deathPos, xp);
@@ -311,13 +455,99 @@ namespace RedHoodSurvivor
 
             if (GameLoop.Instance != null)
             {
-                float spirit = kind == WolfKind.GrannyMidBoss ? 24f : (kind == WolfKind.GoldenTreasureWolf ? 15f : (kind == WolfKind.SwarmPup ? 2.0f : 3.6f));
+                float spirit = wasMidBoss ? 22f : (kind == WolfKind.GoldenTreasureWolf ? 15f : (kind == WolfKind.SwarmPup ? 2.0f : 3.8f));
                 GameLoop.Instance.RegisterKill(spirit);
                 if (wasAlpha)
                 {
                     GameLoop.Instance.Win();
                 }
             }
+        }
+
+        void TriggerBomberPupExplosion(Vector3 center, float bomberMaxHp)
+        {
+            float blastR = 3.8f;
+            float blastDmg = 48f + bomberMaxHp * 1.15f;
+            bool hotSpice = AutoAttackController.ActiveInstance != null
+                         && AutoAttackController.ActiveInstance.HasRelic(RelicKind.RelicHotSpice);
+
+            if (FeelAndVfxManager.Instance != null)
+            {
+                FeelAndVfxManager.Instance.PlayBurst(center + Vector3.up * 0.45f, Palette.AccentDanger, 16, 1.45f, 1.25f, 2.2f);
+                FeelAndVfxManager.Instance.PlayShockwaveRing(center, 0.6f, blastR * 2.05f, Palette.AccentEvoGold, Palette.AccentDanger, 0.25f, true);
+                FeelAndVfxManager.Instance.PlayLightFlash(center, Palette.AccentDanger, 5.2f, blastR * 2.4f, 0.20f);
+                FeelAndVfxManager.Instance.PlayGroundScorch(center, blastR * 0.78f, Palette.AccentDanger, 1.15f);
+            }
+            if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayExplosion(center);
+
+            for (int i = _activeWolves.Count - 1; i >= 0; i--)
+            {
+                if (i >= _activeWolves.Count) continue;
+                var w = _activeWolves[i];
+                if (w == null || w.IsDead) continue;
+                Vector3 d = w.transform.position - center;
+                d.y = 0f;
+                float r = blastR + w.HitRadius;
+                if (d.sqrMagnitude <= r * r)
+                {
+                    if (hotSpice)
+                    {
+                        w.ApplyVulnerable(5f);
+                        w.ApplySlow(0.75f, 5f);
+                    }
+                    Vector3 push = d.sqrMagnitude > 0.001f ? d.normalized : Vector3.forward;
+                    w.ApplyDamage(blastDmg, push, 14.5f);
+                }
+            }
+        }
+
+        void TriggerBannerBreakShock(Vector3 center)
+        {
+            float shockR = 7.5f;
+            if (FeelAndVfxManager.Instance != null)
+            {
+                FeelAndVfxManager.Instance.PlayShockwaveRing(center, 0.8f, shockR * 2.0f, Palette.AccentMikiri, Palette.VfxCoreWhite, 0.30f, true);
+                FeelAndVfxManager.Instance.SpawnFloatingText(center + Vector3.up * 1.5f, "指揮崩壊！ STUN!", Palette.AccentMikiri, 1.15f);
+            }
+            for (int i = _activeWolves.Count - 1; i >= 0; i--)
+            {
+                if (i >= _activeWolves.Count) continue;
+                var w = _activeWolves[i];
+                if (w == null || w.IsDead) continue;
+                Vector3 d = w.transform.position - center;
+                d.y = 0f;
+                if (d.sqrMagnitude <= shockR * shockR)
+                {
+                    w.ApplyStun(1.5f);
+                    w.ApplyDamage(22f, d.sqrMagnitude > 0.01f ? d.normalized : Vector3.forward, 5f);
+                }
+            }
+        }
+
+        bool HasLivingWolfOfKind(WolfKind kind)
+        {
+            for (int i = 0; i < _activeWolves.Count; i++)
+            {
+                var w = _activeWolves[i];
+                if (w != null && !w.IsDead && w.Kind == kind) return true;
+            }
+            return false;
+        }
+
+        float GetCombinedBossHpRatio(WolfKind kind)
+        {
+            float cur = 0f;
+            float max = 0f;
+            for (int i = 0; i < _activeWolves.Count; i++)
+            {
+                var w = _activeWolves[i];
+                if (w != null && !w.IsDead && w.Kind == kind)
+                {
+                    cur += w.CurrentHp;
+                    max += w.MaxHp;
+                }
+            }
+            return max > 0.01f ? Mathf.Clamp01(cur / max) : 0f;
         }
 
         WolfEntity FindBestActiveBoss()
