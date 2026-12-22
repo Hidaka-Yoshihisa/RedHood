@@ -106,7 +106,7 @@ namespace RedHoodSurvivor
             var chest = go.AddComponent<GrannyChest>();
             if (FeelAndVfxManager.Instance != null)
             {
-                FeelAndVfxManager.Instance.SpawnFloatingText(pos + Vector3.up * 1.9f, "おばあちゃんの宝箱！", Palette.AccentEvoGold, 1.35f);
+                FeelAndVfxManager.Instance.SpawnFloatingText(pos + Vector3.up * 1.9f, L10n.Get("vfx.chest_drop", "おばあちゃんの宝箱！"), Palette.AccentEvoGold, 1.35f);
             }
             return chest;
         }

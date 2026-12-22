@@ -72,6 +72,10 @@ namespace RedHoodSurvivor
                     float missing = Mathf.Clamp01(1f - (_player.CurrentHp / _player.MaxHp));
                     mult *= (1f + missing * 0.75f);
                 }
+                if (GameLoop.Instance != null)
+                {
+                    mult *= GameLoop.Instance.StageDamageMultiplier;
+                }
                 return mult;
             }
         }
@@ -79,7 +83,7 @@ namespace RedHoodSurvivor
         public float MoveSpeedMultiplier => (1f + AgilityLevel * 0.11f) * (_relics.Contains(RelicKind.RelicMoonCloak) ? 1.18f : 1f);
         public float GrazeRadiusBonus => (1f + MikiriLevel * 0.20f) * (_relics.Contains(RelicKind.RelicMoonCloak) ? 1.35f : 1f);
         public float MikiriDamageMultiplier => 1f + MikiriLevel * 0.35f;
-        public float SpiritGainMultiplier => 1.20f * (1f + SpiritLevel * 0.25f);
+        public float SpiritGainMultiplier => 1.20f * (1f + SpiritLevel * 0.25f) * (GameLoop.Instance != null ? GameLoop.Instance.StageSpiritMultiplier : 1f);
         public float AwakeningBonusSeconds => SpiritLevel * 2.0f + (_relics.Contains(RelicKind.RelicCrimsonVamp) ? 4.0f : 0f);
         public float CooldownMultiplier => Mathf.Max(0.26f,
             (1f - HasteLevel * 0.10f) *
@@ -90,7 +94,7 @@ namespace RedHoodSurvivor
         public float ArmorDamageScale => Mathf.Max(0.45f, (1f - ArmorLevel * 0.08f) * (_relics.Contains(RelicKind.RelicGiantSlayer) ? 0.88f : 1f));
         public float MagnetMultiplier => 1f + MagnetLevel * 0.28f;
         public float KnockbackMultiplier => 1f + BlastLevel * 0.16f;
-        public float XpGainMultiplier => _relics.Contains(RelicKind.RelicFateDice) ? 1.25f : 1f;
+        public float XpGainMultiplier => (_relics.Contains(RelicKind.RelicFateDice) ? 1.25f : 1f) * (GameLoop.Instance != null ? MetaProgressionDatabase.GetStage(GameLoop.Instance.ActiveStage).XpMult : 1f);
         public float RegenPerSecond => ThornsLevel * 1.6f;
         public float ContactThornsDamage => ThornsLevel > 0 ? (28f + ThornsLevel * 18f) * DamageMultiplier : 0f;
 
@@ -640,7 +644,7 @@ namespace RedHoodSurvivor
         public string GetBuildSummaryText()
         {
             var sb = new StringBuilder();
-            sb.Append("武器: ");
+            sb.Append(L10n.Get("ui.build.weapons_prefix", "武器: "));
             bool first = true;
             foreach (var w in WeaponDatabase.AllWeapons)
             {
@@ -651,17 +655,18 @@ namespace RedHoodSurvivor
                 var m = WeaponDatabase.Get(w);
                 sb.Append(m.ShortTag).Append(IsEvolved(w) ? "★" : $"L{lv}");
             }
-            if (first) sb.Append("選択中");
+            if (first) sb.Append(L10n.Get("ui.build.choosing", "選択中"));
 
             if (_relics.Count > 0)
             {
-                sb.Append("\n秘宝: ");
+                sb.Append("\n").Append(L10n.Get("ui.build.relics_prefix", "秘宝: "));
+                string sep = L10n.Get("ui.build.relic_sep", "・");
                 bool rFirst = true;
                 for (int i = 0; i < WeaponDatabase.AllRelics.Length; i++)
                 {
                     var r = WeaponDatabase.AllRelics[i];
                     if (!_relics.Contains(r.Kind)) continue;
-                    if (!rFirst) sb.Append('・');
+                    if (!rFirst) sb.Append(sep);
                     rFirst = false;
                     sb.Append(r.ShortTag);
                 }

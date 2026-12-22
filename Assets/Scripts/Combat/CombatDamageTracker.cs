@@ -145,12 +145,12 @@ namespace RedHoodSurvivor
                 Color accent;
                 if (kv.Key == DamageSourceId.MikiriCounter)
                 {
-                    displayName = "見切りカウンター";
+                    displayName = L10n.Get("dmg.mikiri", "見切りカウンター");
                     accent = Palette.AccentMikiri;
                 }
                 else if (kv.Key == DamageSourceId.RelicsAndEnv)
                 {
-                    displayName = "秘宝・連鎖効果";
+                    displayName = L10n.Get("dmg.relics", "秘宝・連鎖効果");
                     accent = Palette.AccentEvoGold;
                 }
                 else if (TryToWeapon(kv.Key, out UpgradeKind wk))
@@ -163,7 +163,7 @@ namespace RedHoodSurvivor
                 }
                 else
                 {
-                    displayName = "その他";
+                    displayName = L10n.Get("dmg.other", "その他");
                     accent = Palette.UiTextMuted;
                 }
 

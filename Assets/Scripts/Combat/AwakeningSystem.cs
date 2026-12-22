@@ -45,7 +45,7 @@ namespace RedHoodSurvivor
                 FeelAndVfxManager.Instance.PlayGroundScorch(pos, 3.4f, Palette.AccentAura, 1.5f);
                 FeelAndVfxManager.Instance.PlayAfterimage(pos, rot, Palette.RedHoodPrimary, Palette.AccentEvoGold, 0.36f);
                 FeelAndVfxManager.Instance.TriggerImpactPostFx(0.48f, 0.52f, -4.5f, 0.32f);
-                FeelAndVfxManager.Instance.SpawnFloatingText(pos + Vector3.up * 1.9f, "戦闘民族覚醒！", Palette.AccentAura, 1.55f);
+                FeelAndVfxManager.Instance.SpawnFloatingText(pos + Vector3.up * 1.9f, L10n.Get("ui.banner.awakening", "戦闘民族覚醒！"), Palette.AccentAura, 1.55f);
                 FeelAndVfxManager.Instance.FireImpulse(0.68f);
             }
             if (SynthAudioManager.Instance != null)

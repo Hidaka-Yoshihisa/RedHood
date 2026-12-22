@@ -8,13 +8,36 @@ namespace RedHoodSurvivor
     /// </summary>
     public static class Palette
     {
-        // Environment
+        // Environment — Stage 1: Full Moon Forest
         public static readonly Color Floor = Hex("#2D4739");
         public static readonly Color FloorAccent = Hex("#3A5A47");
         public static readonly Color Bark = Hex("#5A4638");
         public static readonly Color Foliage = Hex("#3F624C");
         public static readonly Color FoliageHighlight = Hex("#537B5C");
         public static readonly Color Stone = Hex("#4B5563");
+
+        // Environment — Stage 2: Silver Frost Gorge
+        public static readonly Color FrostFloor = Hex("#B8D2E8");
+        public static readonly Color FrostFloorAccent = Hex("#7BAFD4");
+        public static readonly Color FrostPine = Hex("#2A5368");
+        public static readonly Color FrostPineSnow = Hex("#E8F4FF");
+        public static readonly Color FrostCrystal = Hex("#6CE5FF");
+        public static readonly Color FrostStone = Hex("#5A6E82");
+        public static readonly Color FrostLantern = Hex("#8AF0FF");
+        public static readonly Color FrostFog = Hex("#243A52");
+        public static readonly Color FrostDawn = Hex("#DCEEFF");
+        public static readonly Color FrostAurora = Hex("#6CE5FF");
+
+        // Environment — Stage 3: Crimson Castle Ruins
+        public static readonly Color RuinsFloor = Hex("#30263B");
+        public static readonly Color RuinsFloorAccent = Hex("#68223A");
+        public static readonly Color RuinsStone = Hex("#493E58");
+        public static readonly Color RuinsPillarDark = Hex("#272034");
+        public static readonly Color RuinsBrazierFlame = Hex("#FF5B38");
+        public static readonly Color RuinsRuneGold = Hex("#FFB84D");
+        public static readonly Color RuinsFog = Hex("#2A1524");
+        public static readonly Color RuinsDusk = Hex("#FF8260");
+        public static readonly Color RuinsEclipse = Hex("#FF3E5E");
 
         // Hero: Little Red Hood
         public static readonly Color RedHoodPrimary = Hex("#D92B3A");

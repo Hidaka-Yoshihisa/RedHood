@@ -34,6 +34,12 @@ namespace RedHoodSurvivor
         private float _regenAccum;
         private float _baseMaxHp;
         private float _gluttonBonusMaxHp;
+        private float _stageChillTimer;
+
+        public void ApplyStageChill(float duration)
+        {
+            _stageChillTimer = Mathf.Max(_stageChillTimer, duration);
+        }
         private RedHoodAnimator _animator;
         private AutoAttackController _combat;
         private GrazeCounterSystem _graze;
@@ -65,6 +71,7 @@ namespace RedHoodSurvivor
             _iframeTimer = 0f;
             _regenAccum = 0f;
             _gluttonBonusMaxHp = 0f;
+            _stageChillTimer = 0f;
             HpChanged?.Invoke(CurrentHp, MaxHp);
         }
 
@@ -121,6 +128,11 @@ namespace RedHoodSurvivor
             float speed = BaseMoveSpeed * MoveSpeedMultiplier;
             if (_combat != null) speed *= _combat.MoveSpeedMultiplier;
             if (GameLoop.Instance.IsAwakened) speed *= 1.3f;
+            if (_stageChillTimer > 0f)
+            {
+                _stageChillTimer -= Time.deltaTime;
+                speed *= 0.85f;
+            }
 
             Vector3 targetVel = desiredDir * speed;
             Velocity = Vector3.Lerp(Velocity, targetVel, 1f - Mathf.Exp(-14f * Time.deltaTime));
@@ -232,7 +244,7 @@ namespace RedHoodSurvivor
                     MaxHp += 4f;
                     if (FeelAndVfxManager.Instance != null)
                     {
-                        FeelAndVfxManager.Instance.SpawnFloatingText(transform.position + Vector3.up * 1.55f, "満腹成長！ MAX HP +4", Palette.AccentEvoGold, 0.95f);
+                        FeelAndVfxManager.Instance.SpawnFloatingText(transform.position + Vector3.up * 1.55f, L10n.Get("vfx.full_belly", "満腹成長！ MAX HP +4"), Palette.AccentEvoGold, 0.95f);
                     }
                 }
             }

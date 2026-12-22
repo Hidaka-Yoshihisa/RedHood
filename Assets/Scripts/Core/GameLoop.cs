@@ -45,6 +45,13 @@ namespace RedHoodSurvivor
 
         public RunState State { get; private set; } = RunState.Title;
         public DifficultyMode ActiveDifficulty { get; private set; } = DifficultyMode.Normal;
+        public StageId ActiveStage { get; private set; } = StageId.FullMoonForest;
+        public bool IsEndlessMode => ActiveDifficulty == DifficultyMode.Endless;
+        public int EndlessLoopCount { get; private set; } = 1;
+        public int EndlessLoopsCleared => Mathf.Max(0, EndlessLoopCount - 1);
+        public float StageDamageMultiplier { get; private set; } = 1f;
+        public float StageSpiritMultiplier { get; private set; } = 1f;
+        public bool IsInBloodSigil => StageDamageMultiplier > 1.01f;
         public float ElapsedSeconds { get; private set; }
         public int Level { get; private set; } = 1;
         public float CurrentXp { get; private set; }
@@ -138,6 +145,36 @@ namespace RedHoodSurvivor
             IsOpeningWeaponChoice = false;
             LastRunScore = 0;
             LastRunWasNewBestScore = false;
+            EndlessLoopCount = 1;
+            StageDamageMultiplier = 1f;
+            StageSpiritMultiplier = 1f;
+        }
+
+        public void SetStageBuff(float dmgMult, float spiritMult)
+        {
+            StageDamageMultiplier = Mathf.Max(1f, dmgMult);
+            StageSpiritMultiplier = Mathf.Max(1f, spiritMult);
+        }
+
+        public void AdvanceEndlessLoop()
+        {
+            if (!IsEndlessMode) return;
+            int cleared = EndlessLoopCount;
+            EndlessLoopCount++;
+            GrantBonusRerolls(1);
+            var player = FindAnyObjectByType<RedHoodController>();
+            if (player != null) player.Heal(60f);
+            AddSpirit(35f);
+            if (GameShellUI.Instance != null)
+            {
+                GameShellUI.Instance.TriggerMilestoneBanner(
+                    L10n.Format("ui.banner.endless_loop", "LOOP {0} 突破！ 次の修羅へ！", cleared),
+                    Palette.AccentEvoGold);
+            }
+            if (SynthAudioManager.Instance != null)
+            {
+                SynthAudioManager.Instance.PlayEvolutionFanfare();
+            }
         }
 
         void Update()
@@ -192,9 +229,18 @@ namespace RedHoodSurvivor
             ActiveDifficulty = LiveServicesBootstrap.Instance != null && LiveServicesBootstrap.Instance.Progress != null
                 ? LiveServicesBootstrap.Instance.Progress.GetSelectedDifficulty()
                 : DifficultyMode.Normal;
+            ActiveStage = LiveServicesBootstrap.Instance != null && LiveServicesBootstrap.Instance.Progress != null
+                ? LiveServicesBootstrap.Instance.Progress.GetSelectedStage()
+                : StageId.FullMoonForest;
+
+            if (ArenaBootstrap.Instance != null)
+            {
+                ArenaBootstrap.Instance.ApplyStage(ActiveStage);
+            }
 
             ResetCounters();
             CombatDamageTracker.Reset();
+            EnemyManager.Instance?.ResetForRun();
 
             var player = FindAnyObjectByType<RedHoodController>();
             if (player != null)
@@ -330,7 +376,7 @@ namespace RedHoodSurvivor
                 {
                     IsEvolution = true,
                     IsRelic = false,
-                    Heading = "武器進化！",
+                    Heading = L10n.Get("ui.chest.heading_evo", "武器進化！"),
                     Title = meta.EvolvedName,
                     RecipeLine = $"{meta.Name} (LV {WeaponDatabase.MaxWeaponLevel})  ＋  {partner.Name}",
                     Description = meta.EvolvedDesc,
@@ -348,7 +394,7 @@ namespace RedHoodSurvivor
                     {
                         IsEvolution = false,
                         IsRelic = true,
-                        Heading = "おばあちゃんの秘宝！（宝箱限定）",
+                        Heading = L10n.Get("ui.chest.heading_relic", "おばあちゃんの秘宝！（宝箱限定）"),
                         Title = relic.Name,
                         RecipeLine = relic.SummaryLine,
                         Description = relic.Description,
@@ -370,9 +416,9 @@ namespace RedHoodSurvivor
                         {
                             IsEvolution = false,
                             IsRelic = false,
-                            Heading = "おばあちゃんの宝箱！",
+                            Heading = L10n.Get("ui.chest.heading_bonus", "おばあちゃんの宝箱！"),
                             Title = $"{meta.Name} (LV {lv})",
-                            RecipeLine = "ボーナス強化  ＋  HP35回復 ＆ 闘気+35%",
+                            RecipeLine = L10n.Get("ui.chest.bonus_recipe", "ボーナス強化  ＋  HP35回復 ＆ 闘気+35%"),
                             Description = meta.Description,
                             Accent = Palette.AccentChest
                         };
@@ -386,10 +432,10 @@ namespace RedHoodSurvivor
                         {
                             IsEvolution = false,
                             IsRelic = false,
-                            Heading = "おばあちゃんの宝箱！",
-                            Title = "戦闘民族の満腹ごちそう",
-                            RecipeLine = "全秘宝＆装備制覇  ＋  HP50回復 ＆ 闘気+50%",
-                            Description = "おばあちゃん特製のごちそうでHPが大きく回復し闘気がみなぎる！",
+                            Heading = L10n.Get("ui.chest.heading_bonus", "おばあちゃんの宝箱！"),
+                            Title = L10n.Get("ui.chest.feast_title", "戦闘民族の満腹ごちそう"),
+                            RecipeLine = L10n.Get("ui.chest.feast_recipe", "全秘宝＆装備制覇  ＋  HP50回復 ＆ 闘気+50%"),
+                            Description = L10n.Get("ui.chest.feast_desc", "おばあちゃん特製のごちそうでHPが大きく回復し闘気がみなぎる！"),
                             Accent = Palette.AccentHeal
                         };
                         if (player != null) player.Heal(50f);
@@ -492,7 +538,8 @@ namespace RedHoodSurvivor
             int prevBest = LiveServicesBootstrap.Instance != null && LiveServicesBootstrap.Instance.Progress != null
                 ? LiveServicesBootstrap.Instance.Progress.bestScore
                 : 0;
-            LastRunScore = MetaProgressionDatabase.CalculateRunScore(KillCount, MikiriCount, Level, relics, won, ActiveDifficulty);
+            LastRunScore = MetaProgressionDatabase.CalculateRunScore(
+                KillCount, MikiriCount, Level, relics, won, ActiveDifficulty, ActiveStage, EndlessLoopsCleared);
             LastRunWasNewBestScore = LastRunScore > prevBest;
         }
 
@@ -582,25 +629,27 @@ namespace RedHoodSurvivor
                     var partner = WeaponDatabase.Get(meta.SynergyPartner);
                     hasPartner = combat != null && combat.GetLevel(meta.SynergyPartner) > 0;
                     hint = weaponsOnly
-                        ? $"進化ペア：＋ {partner.Name}  →  {meta.EvolvedName}"
-                        : (hasPartner ? $"シナジー成立！（＋ {partner.Name}）" : $"進化条件：＋ {partner.Name}");
+                        ? L10n.Format("ui.synergy.pair", "進化ペア：＋ {0}  →  {1}", partner.Name, meta.EvolvedName)
+                        : (hasPartner
+                            ? L10n.Format("ui.synergy.active", "シナジー成立！（＋ {0}）", partner.Name)
+                            : L10n.Format("ui.synergy.req", "進化条件：＋ {0}", partner.Name));
                 }
                 else
                 {
                     WeaponDatabase.GetPartnerWeaponsForPassive(meta.Kind, passivePartners);
+                    string sep = L10n.Get("ui.synergy.sep", "／");
                     string ownedNames = "";
                     string allNames = "";
                     for (int p = 0; p < passivePartners.Count; p++)
                     {
                         var pw = passivePartners[p];
-                        string label = passivePartners.Count > 1 ? pw.Name : pw.Name;
-                        if (allNames.Length > 0) allNames += "／";
-                        allNames += label;
+                        if (allNames.Length > 0) allNames += sep;
+                        allNames += pw.Name;
 
                         if (combat != null && combat.GetLevel(pw.Kind) > 0 && !combat.IsEvolved(pw.Kind))
                         {
                             hasPartner = true;
-                            if (ownedNames.Length > 0) ownedNames += "／";
+                            if (ownedNames.Length > 0) ownedNames += sep;
                             ownedNames += pw.Name;
                         }
                     }
@@ -612,14 +661,14 @@ namespace RedHoodSurvivor
                             if (combat.GetLevel(pw.Kind) > 0)
                             {
                                 hasPartner = true;
-                                if (ownedNames.Length > 0) ownedNames += "／";
+                                if (ownedNames.Length > 0) ownedNames += sep;
                                 ownedNames += pw.Name;
                             }
                         }
                     }
                     hint = hasPartner
-                        ? $"シナジー成立！（＋ {ownedNames}）"
-                        : $"進化条件：＋ {allNames}";
+                        ? L10n.Format("ui.synergy.active", "シナジー成立！（＋ {0}）", ownedNames)
+                        : L10n.Format("ui.synergy.req", "進化条件：＋ {0}", allNames);
                 }
 
                 var opt = new UpgradeOption

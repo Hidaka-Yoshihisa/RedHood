@@ -1203,7 +1203,7 @@ namespace RedHoodSurvivor
                 s2.Play(ProceduralVfxMeshes.GetCrescentArc(), _slashFxMat, pos + Vector3.up * 0.68f,
                     Quaternion.Euler(0f, 125f, -24f), Vector3.one * 0.85f, Vector3.one * 2.45f, 0f, 0.22f, ReleaseVfxMesh, Palette.AccentEvoGold, Palette.VfxCoreWhite, true);
             }
-            SpawnFloatingText(pos + Vector3.up * 1.45f, "処刑！", Palette.AccentDanger, 1.25f);
+            SpawnFloatingText(pos + Vector3.up * 1.45f, L10n.Get("vfx.execute", "処刑！"), Palette.AccentDanger, 1.25f);
             if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayBladeSlash(pos);
         }
 
@@ -1261,7 +1261,7 @@ namespace RedHoodSurvivor
             PlayShockwaveRing(pos, 1.4f, 11.8f, Palette.AccentMikiri, Palette.VfxCoreWhite, 0.35f, true);
             PlayLightFlash(pos, Palette.AccentMikiri, 7.2f, 12.0f, 0.26f, true);
             PlayGroundScorch(pos, 2.8f, Palette.AccentMikiri, 1.1f);
-            SpawnFloatingText(pos + Vector3.up * 1.45f, "見切り！", Palette.AccentMikiri, 1.38f);
+            SpawnFloatingText(pos + Vector3.up * 1.45f, L10n.Get("vfx.mikiri", "見切り！"), Palette.AccentMikiri, 1.38f);
             TriggerImpactPostFx(0.38f, 0.42f, -3.4f, 0.22f);
             FireImpulse(ImpulseStrengthMikiri);
             if (GameShellUI.Instance != null) GameShellUI.Instance.TriggerEdgeFlash(Palette.AccentMikiri, 0.44f, 0.26f);

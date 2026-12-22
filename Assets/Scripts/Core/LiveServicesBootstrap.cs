@@ -18,10 +18,15 @@ namespace RedHoodSurvivor
         public int totalClears;
         public int hardClears;
         public int selectedDifficulty;
+        public int selectedStage;
+        public float bestEndlessSeconds;
+        public int bestEndlessLoop;
+        public int stageClearsMask;
 
         public void EnsureDefaults()
         {
             if (bestLevel < 1) bestLevel = 1;
+            selectedStage = Mathf.Clamp(selectedStage, 0, MetaProgressionDatabase.AllStages.Length - 1);
             if (!IsDifficultyUnlocked((DifficultyMode)selectedDifficulty))
             {
                 selectedDifficulty = (int)DifficultyMode.Normal;
@@ -30,8 +35,24 @@ namespace RedHoodSurvivor
 
         public bool IsDifficultyUnlocked(DifficultyMode mode)
         {
-            if (mode == DifficultyMode.Normal) return true;
+            if (mode == DifficultyMode.Normal || mode == DifficultyMode.Endless) return true;
             return totalClears >= 1 || hardClears >= 1;
+        }
+
+        public bool IsStageCleared(StageId stage)
+        {
+            return (stageClearsMask & (1 << (int)stage)) != 0;
+        }
+
+        public void MarkStageCleared(StageId stage)
+        {
+            stageClearsMask |= (1 << (int)stage);
+        }
+
+        public StageId GetSelectedStage()
+        {
+            EnsureDefaults();
+            return (StageId)Mathf.Clamp(selectedStage, 0, MetaProgressionDatabase.AllStages.Length - 1);
         }
 
         public DifficultyMode GetSelectedDifficulty()
@@ -49,6 +70,9 @@ namespace RedHoodSurvivor
             bestMikiri = Mathf.Max(bestMikiri, other.bestMikiri);
             totalClears = Mathf.Max(totalClears, other.totalClears);
             hardClears = Mathf.Max(hardClears, other.hardClears);
+            bestEndlessSeconds = Mathf.Max(bestEndlessSeconds, other.bestEndlessSeconds);
+            bestEndlessLoop = Mathf.Max(bestEndlessLoop, other.bestEndlessLoop);
+            stageClearsMask |= other.stageClearsMask;
             if (other.bestClearSeconds > 0.1f && (bestClearSeconds <= 0.1f || other.bestClearSeconds < bestClearSeconds))
             {
                 bestClearSeconds = other.bestClearSeconds;
@@ -70,7 +94,17 @@ namespace RedHoodSurvivor
         public bool IdentityReady { get; private set; }
         public string PlayerId { get; private set; } = "";
         public RedHoodProgressData Progress { get; private set; } = new RedHoodProgressData();
-        public string LastRankText { get; private set; } = "順位: 取得不可";
+        private enum RankStatus { Unavailable, Offline, OnlineUnavailable, Ranked }
+        private RankStatus _rankStatus = RankStatus.Unavailable;
+        private int _lastRankNumber;
+
+        public string LastRankText => _rankStatus switch
+        {
+            RankStatus.Offline => L10n.Get("rank.offline", "オンライン順位: オフライン"),
+            RankStatus.OnlineUnavailable => L10n.Get("rank.online_unavailable", "オンライン順位: 取得不可"),
+            RankStatus.Ranked => L10n.Format("rank.online_fmt", "オンライン順位: #{0}", _lastRankNumber),
+            _ => L10n.Get("rank.unavailable", "順位: 取得不可")
+        };
 
         public event Action ProgressChanged;
 
@@ -158,7 +192,33 @@ namespace RedHoodSurvivor
             return true;
         }
 
-        public async Task RecordRunEndAsync(int score, int kills, int level, int mikiri, float elapsedSeconds, bool won, DifficultyMode mode)
+        public bool TrySelectStage(StageId stage)
+        {
+            Progress.EnsureDefaults();
+            Progress.selectedStage = Mathf.Clamp((int)stage, 0, MetaProgressionDatabase.AllStages.Length - 1);
+            SaveLocalFallback();
+            if (ArenaBootstrap.Instance != null)
+            {
+                ArenaBootstrap.Instance.ApplyStage((StageId)Progress.selectedStage);
+            }
+            ProgressChanged?.Invoke();
+            if (IdentityReady && LiveOpsEnabled)
+            {
+                _ = PlayerSave.SaveAsync(Progress);
+            }
+            return true;
+        }
+
+        public async Task RecordRunEndAsync(
+            int score,
+            int kills,
+            int level,
+            int mikiri,
+            float elapsedSeconds,
+            bool won,
+            DifficultyMode mode,
+            StageId stage = StageId.FullMoonForest,
+            int endlessLoop = 1)
         {
             Progress.EnsureDefaults();
             bool dirty = false;
@@ -166,9 +226,28 @@ namespace RedHoodSurvivor
             if (kills > Progress.bestKills) { Progress.bestKills = kills; dirty = true; }
             if (level > Progress.bestLevel) { Progress.bestLevel = level; dirty = true; }
             if (mikiri > Progress.bestMikiri) { Progress.bestMikiri = mikiri; dirty = true; }
-            if (won)
+            if (mode == DifficultyMode.Endless)
+            {
+                if (elapsedSeconds > Progress.bestEndlessSeconds)
+                {
+                    Progress.bestEndlessSeconds = elapsedSeconds;
+                    dirty = true;
+                }
+                if (endlessLoop > Progress.bestEndlessLoop)
+                {
+                    Progress.bestEndlessLoop = endlessLoop;
+                    dirty = true;
+                }
+                if (endlessLoop >= 2)
+                {
+                    Progress.MarkStageCleared(stage);
+                    dirty = true;
+                }
+            }
+            else if (won)
             {
                 Progress.totalClears++;
+                Progress.MarkStageCleared(stage);
                 if (mode == DifficultyMode.CrimsonMoonHard) Progress.hardClears++;
                 if (elapsedSeconds > 1f && (Progress.bestClearSeconds <= 0.1f || elapsedSeconds < Progress.bestClearSeconds))
                 {
@@ -183,7 +262,7 @@ namespace RedHoodSurvivor
             await RefreshKillSwitchAsync();
             if (!IdentityReady || !LiveOpsEnabled)
             {
-                LastRankText = "オンライン順位: オフライン";
+                _rankStatus = RankStatus.Offline;
                 return;
             }
 
@@ -195,11 +274,19 @@ namespace RedHoodSurvivor
             try
             {
                 var entry = await LeaderboardsService.Instance.AddPlayerScoreAsync(LeaderboardId, score);
-                LastRankText = entry != null ? $"オンライン順位: #{entry.Rank + 1}" : "オンライン順位: 取得不可";
+                if (entry != null)
+                {
+                    _lastRankNumber = entry.Rank + 1;
+                    _rankStatus = RankStatus.Ranked;
+                }
+                else
+                {
+                    _rankStatus = RankStatus.OnlineUnavailable;
+                }
             }
             catch (Exception)
             {
-                LastRankText = "オンライン順位: 取得不可";
+                _rankStatus = RankStatus.OnlineUnavailable;
             }
         }
 

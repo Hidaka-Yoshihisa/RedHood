@@ -32,6 +32,7 @@ namespace RedHoodSurvivor
         private const string KeyReducedVfx = "rh_vfx_reduced";
         private const string KeyShake = "rh_opt_shake";
         private const string KeyDmgNums = "rh_opt_dmg_nums";
+        private const string KeyLanguage = "rh_opt_language";
 
         private static bool _loaded;
         private static float _masterVol = 1.0f;
@@ -166,6 +167,44 @@ namespace RedHoodSurvivor
             SettingsChanged?.Invoke();
         }
 
+        public static void ToggleLanguage()
+        {
+            L10n.ToggleLocale();
+            PlayerPrefs.SetString(KeyLanguage, L10n.CurrentCode);
+            PlayerPrefs.Save();
+            SettingsChanged?.Invoke();
+        }
+
+        public static void SetLanguage(string code)
+        {
+            if (L10n.SetLocale(code))
+            {
+                PlayerPrefs.SetString(KeyLanguage, L10n.CurrentCode);
+                PlayerPrefs.Save();
+                SettingsChanged?.Invoke();
+            }
+        }
+
+        public static void ApplyLanguage()
+        {
+            string saved = PlayerPrefs.GetString(KeyLanguage, "");
+            if (!string.IsNullOrEmpty(saved))
+            {
+                L10n.SetLocale(saved);
+            }
+            else
+            {
+                L10n.EnsureInitialized();
+            }
+        }
+
+        public static string GetLanguageLabel()
+        {
+            return L10n.IsEnglish
+                ? L10n.Get("ui.opt.lang_en", "English")
+                : L10n.Get("ui.opt.lang_ja", "日本語");
+        }
+
         public static void SavePrefs()
         {
             PlayerPrefs.Save();
@@ -187,6 +226,7 @@ namespace RedHoodSurvivor
             }
             ApplyPerformanceSettings();
             ApplyDisplayMode();
+            ApplyLanguage();
         }
 
         public static void ApplyPerformanceSettings()
@@ -261,9 +301,9 @@ namespace RedHoodSurvivor
             EnsureLoaded();
             return (DisplayModeSetting)_displayMode switch
             {
-                DisplayModeSetting.Windowed1280x720 => "ウィンドウ (1280×720)",
-                DisplayModeSetting.ExclusiveFullscreen => "フルスクリーン",
-                _ => "ボーダーレス全画面"
+                DisplayModeSetting.Windowed1280x720 => L10n.Get("ui.opt.display_windowed", "ウィンドウ (1280×720)"),
+                DisplayModeSetting.ExclusiveFullscreen => L10n.Get("ui.opt.display_fullscreen", "フルスクリーン"),
+                _ => L10n.Get("ui.opt.display_borderless", "ボーダーレス全画面")
             };
         }
 
@@ -273,7 +313,7 @@ namespace RedHoodSurvivor
             return (FpsCapSetting)_fpsCap switch
             {
                 FpsCapSetting.Fps120 => "120 FPS",
-                FpsCapSetting.Unlimited => "無制限",
+                FpsCapSetting.Unlimited => L10n.Get("ui.opt.fps_unlimited", "無制限"),
                 _ => "60 FPS"
             };
         }

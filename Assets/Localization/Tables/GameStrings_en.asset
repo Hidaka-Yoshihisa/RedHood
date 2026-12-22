@@ -1,0 +1,1433 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9620f8c34305754d8cc9a7e49e852d9, type: 3}
+  m_Name: GameStrings_en
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.StringTable
+  m_LocaleId:
+    m_Code: en
+  m_SharedData: {fileID: 11400000, guid: f8762ff4487207a40bf73d514f884f72, type: 2}
+  m_Metadata:
+    m_Items: []
+  m_TableData:
+  - m_Id: 1622736896
+    m_Localized: LITTLE RED RAMPAGE
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874240
+    m_Localized: SHURA-ZUKIN
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874241
+    m_Localized: PRESS ANY KEY OR CLICK TO START
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874242
+    m_Localized: PRESS A / START TO BEGIN
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874243
+    m_Localized: EXPEDITION PREP
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874244
+    m_Localized: 'BEST SCORE: {0}   |   CLEARS: {1}'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874245
+    m_Localized: SELECT MODE  (KEYS 1 / 2 / 3)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874246
+    m_Localized: SELECT MODE
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874247
+    m_Localized: "\u2605 SELECTED \u2605"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874248
+    m_Localized: CLICK TO SELECT
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874249
+    m_Localized: CLEAR NORMAL ONCE TO UNLOCK
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874250
+    m_Localized: CAREER HIGH SCORES & RECORDS
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874251
+    m_Localized: BEST SCORE
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874252
+    m_Localized: MOST KILLS
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874253
+    m_Localized: MOST MIKIRI
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874254
+    m_Localized: FASTEST CLEAR
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874255
+    m_Localized: ENDLESS BEST
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874256
+    m_Localized: HARD CLEARS
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874257
+    m_Localized: '{0}'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874258
+    m_Localized: '{0}'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874259
+    m_Localized: '{0} / {1} TOTAL'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874260
+    m_Localized: ENTER FULL MOON FOREST! {0}
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874261
+    m_Localized: ENTER CRIMSON MOON HARD! {0}
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874262
+    m_Localized: OPTIONS
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874263
+    m_Localized: OPTIONS (X)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874264
+    m_Localized: "EN / \u65E5\u672C\u8A9E"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874265
+    m_Localized: '[HARD] '
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874266
+    m_Localized: '{0}OBJECTIVE: DEFEAT THE ALPHA BOSS!'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874267
+    m_Localized: '{0}SURVIVE {1:00}:{2:00}  |  SLAY THE BOSS'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874268
+    m_Localized: REROLLS {0}
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874269
+    m_Localized: HP
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874270
+    m_Localized: XP
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874271
+    m_Localized: SPIRIT
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874272
+    m_Localized: KILLS {0}   |   MIKIRI {1}
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874273
+    m_Localized: BOSS
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874274
+    m_Localized: 'WEAPONS: '
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874275
+    m_Localized: CHOOSING
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874276
+    m_Localized: 'RELICS: '
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874277
+    m_Localized: " \xB7 "
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874278
+    m_Localized: LEVEL {0}!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874279
+    m_Localized: SHURA AWAKENING!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874280
+    m_Localized: WEAPON EVOLVED!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874281
+    m_Localized: RELIC ACQUIRED!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874282
+    m_Localized: VICTORY!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874283
+    m_Localized: DEFEATED...
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874284
+    m_Localized: CHOOSE YOUR STARTING WEAPON! (1 / 2 / 3)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874285
+    m_Localized: LEVEL {0}! CHOOSE AN UPGRADE (1 / 2 / 3)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874286
+    m_Localized: Begin your run with this weapon! Reroll with {0} or the button below.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874287
+    m_Localized: Max a weapon (LV5) + its synergy passive, then open a Chest to EVOLVE it!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874288
+    m_Localized: '[R] Key'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874289
+    m_Localized: '[Y] Button'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874290
+    m_Localized: WEAPON
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874291
+    m_Localized: PASSIVE
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874292
+    m_Localized: STARTER
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874293
+    m_Localized: UPGRADE LV {0}
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874294
+    m_Localized: NEW!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874295
+    m_Localized: '[ {0}  |  {1} ]'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874296
+    m_Localized: '{0} REROLL CHOICES  ({1} LEFT)'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874297
+    m_Localized: NO REROLLS LEFT  (0 LEFT)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874298
+    m_Localized: CONTINUE (SPACE / CLICK)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874299
+    m_Localized: CONTINUE (A / B)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874300
+    m_Localized: WEAPON EVOLUTION!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874301
+    m_Localized: GRANNY'S RELIC! (CHEST EXCLUSIVE)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874302
+    m_Localized: GRANNY'S CHEST!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874303
+    m_Localized: BONUS UPGRADE  +  HEAL 35 HP & +35% SPIRIT
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874304
+    m_Localized: WARRIOR'S FULL FEAST
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874305
+    m_Localized: ALL GEAR MAXED  +  HEAL 50 HP & +50% SPIRIT
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874306
+    m_Localized: Granny's homemade feast restores huge HP and surges your fighting spirit!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874307
+    m_Localized: "EVOLUTION: + {0}  \u2192  {1}"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874308
+    m_Localized: SYNERGY READY! (+ {0})
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874309
+    m_Localized: 'EVOLVES WITH: + {0}'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874310
+    m_Localized: ' / '
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874311
+    m_Localized: PAUSED
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874312
+    m_Localized: RESUME
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874313
+    m_Localized: OPTIONS
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874314
+    m_Localized: EXPEDITION PREP
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874315
+    m_Localized: RESTART RUN
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874316
+    m_Localized: OPTIONS
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874317
+    m_Localized: AUDIO
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874318
+    m_Localized: Master Volume
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874319
+    m_Localized: BGM Volume
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874320
+    m_Localized: SFX Volume
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874321
+    m_Localized: Use Left/Right or D-Pad to adjust slider
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874322
+    m_Localized: "Language / \u8A00\u8A9E"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874323
+    m_Localized: "\u65E5\u672C\u8A9E"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874324
+    m_Localized: English
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874325
+    m_Localized: DISPLAY & COMFORT
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874326
+    m_Localized: Display Mode
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874327
+    m_Localized: Borderless
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874328
+    m_Localized: "Windowed (1280\xD7720)"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874329
+    m_Localized: Fullscreen
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874330
+    m_Localized: FPS Cap
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874331
+    m_Localized: Unlimited
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874332
+    m_Localized: VSync
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874333
+    m_Localized: VFX Density
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874334
+    m_Localized: Reduced (Clarity)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874335
+    m_Localized: Standard (Full)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874336
+    m_Localized: Screen Shake
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874337
+    m_Localized: Damage Numbers
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874338
+    m_Localized: ON
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874339
+    m_Localized: OFF
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874340
+    m_Localized: ON
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874341
+    m_Localized: OFF
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874342
+    m_Localized: RESET DEFAULTS
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874343
+    m_Localized: CLOSE (ESC)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874344
+    m_Localized: CLOSE (B)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874345
+    m_Localized: FULL MOON FOREST CLEARED! BOSS SLAIN!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874346
+    m_Localized: CRIMSON MOON HARD CONQUERED!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874347
+    m_Localized: FALLEN IN THE FOREST...
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874348
+    m_Localized: "   \u2605 NEW RECORD! \u2605"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874349
+    m_Localized: Normal
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874350
+    m_Localized: "Crimson Hard (\xD71.5)"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874351
+    m_Localized: 'Mode: {0}   |   Time: {1:00}:{2:00}   |   LV {3}   |   Total DMG: {4}
+
+      Kills: {5}   |   Mikiri: {6}   |   Relics: {7}'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874352
+    m_Localized: DAMAGE & DPS BREAKDOWN BY WEAPON / SKILL
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874353
+    m_Localized: No damage recorded
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874354
+    m_Localized: Saving run records...
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874355
+    m_Localized: '[UNLOCKED: CRIMSON MOON HARD!]  |  '
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874356
+    m_Localized: '{0}Best Score: {1}   |   Best Kills: {2}   |   {3}'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874357
+    m_Localized: EXPEDITION PREP
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874358
+    m_Localized: PLAY AGAIN
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874359
+    m_Localized: Mikiri Counter
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874360
+    m_Localized: Relics & Chains
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874361
+    m_Localized: Other
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874362
+    m_Localized: 'Rank: Unavailable'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874363
+    m_Localized: 'Online Rank: Offline'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874364
+    m_Localized: 'Online Rank: Unavailable'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874365
+    m_Localized: 'Online Rank: #{0}'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874366
+    m_Localized: Normal
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874367
+    m_Localized: Standard 3-minute survival & Alpha Boss hunt
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874368
+    m_Localized: "Spawns: Standard (Max 230) | Enemy HP/Spd: \xD71.00 | Score: \xD71.0"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874369
+    m_Localized: Crimson Hard
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874370
+    m_Localized: Relentless hordes & empowered elites in a 3-minute gauntlet
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874371
+    m_Localized: "Spawns: \xD71.45 (Max 310) | HP: \xD71.45 | Speed: \xD71.12 | Score: \xD71.5"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874372
+    m_Localized: GOLDEN TREASURE WOLF APPEARED!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874373
+    m_Localized: ARMORED LUMBERWOLF APPROACHES!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874374
+    m_Localized: GRANNY-DISGUISED WOLF APPROACHES!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874375
+    m_Localized: TWIN FANG CRIMSON WOLVES APPEAR!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874376
+    m_Localized: FULL MOON ALPHA BOSS APPEARED!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874377
+    m_Localized: CRIMSON MOON OVERLORD APPEARED!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874378
+    m_Localized: 'Gale Sovereign: Big Bad Wolf'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874379
+    m_Localized: 'Crimson Overlord: Big Bad Wolf'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874380
+    m_Localized: Armored Lumberwolf
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874381
+    m_Localized: Twin Fang Crimson Wolves
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874382
+    m_Localized: Granny-Disguised Wolf
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874383
+    m_Localized: MIKIRI!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874384
+    m_Localized: EXECUTED!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874385
+    m_Localized: PACK BROKEN! STUN!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874386
+    m_Localized: GRANNY'S CHEST!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874387
+    m_Localized: FULL BELLY! MAX HP +4
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874388
+    m_Localized: Hundred-Fist Rush
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874389
+    m_Localized: Fists
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874390
+    m_Localized: Unleash rapid forward shockwave punches
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874391
+    m_Localized: Meteor Thousand-Fist
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874392
+    m_Localized: Multi-directional meteor punches trigger chain blasts!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874393
+    m_Localized: Cyclone Kick
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874394
+    m_Localized: Spin
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874395
+    m_Localized: Spinning kick sweeping all nearby wolves
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874396
+    m_Localized: Tempest Tornado Kick
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874397
+    m_Localized: A colossal azure tempest rages around Little Red!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874398
+    m_Localized: Ki Palm Wave
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874399
+    m_Localized: KiWave
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874400
+    m_Localized: Fires a piercing ki orb at the nearest enemy
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874401
+    m_Localized: Super Crimson Wolf Beam
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874402
+    m_Localized: A massive piercing beam vaporizing entire packs!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874403
+    m_Localized: Warrior's Fighting Aura
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874404
+    m_Localized: Aura
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874405
+    m_Localized: Radiates fierce aura damaging nearby enemies
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874406
+    m_Localized: Crimson Sovereign Aura
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874407
+    m_Localized: A crimson domain incinerates surrounding packs!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874408
+    m_Localized: Rock-Hard Baguette
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874409
+    m_Localized: Baguette
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874410
+    m_Localized: Swings a giant baguette with heavy knockback
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874411
+    m_Localized: Ex-Baguette Blade
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874412
+    m_Localized: Twin golden broad-slashes obliterate wolf hordes!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874413
+    m_Localized: Granny's Wine Flask
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874414
+    m_Localized: Wine
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874415
+    m_Localized: Lobs wine flasks creating burning hazard zones
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874416
+    m_Localized: Vintage Hellfire Reserve
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874417
+    m_Localized: Multiple violet hellfire pools continuously burn foes!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874418
+    m_Localized: Care-Package Basket
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874419
+    m_Localized: Basket
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874420
+    m_Localized: Hurls a ricocheting basket bouncing between foes
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874421
+    m_Localized: Infinite Basket Barrage
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874422
+    m_Localized: Explosive ricochet storm + auto XP gem vacuum!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874423
+    m_Localized: Stretching Red Hood
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874424
+    m_Localized: Hood
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874425
+    m_Localized: "Whips the red hood around in a 360\xB0 sweep"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874426
+    m_Localized: 'Crimson Dance: Hydra Hood'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874427
+    m_Localized: Multi-lashed crimson blades shred all nearby foes!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874428
+    m_Localized: Silver Hunter Knife
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874429
+    m_Localized: Knives
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874430
+    m_Localized: Fires a fast fan of silver knives at tough foes
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874431
+    m_Localized: Moonlight Thousand Blades
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874432
+    m_Localized: "Nonstop 360\xB0 storm of piercing moonlight blades!"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874433
+    m_Localized: Crimson Apple Bomb
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874434
+    m_Localized: Apple
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874435
+    m_Localized: Lobs explosive crimson apples into dense packs
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874436
+    m_Localized: Forbidden Golden Nova
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874437
+    m_Localized: Massive golden blasts & shockwaves scatter hordes!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874438
+    m_Localized: Crimson Rose Thorns
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874439
+    m_Localized: Roses
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874440
+    m_Localized: Orbiting crimson rose blades slice approaching foes
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874441
+    m_Localized: Crimson Rose Rondo
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874442
+    m_Localized: Counter-rotating twin rings of crimson rose blades!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874443
+    m_Localized: Shura Shoulder Ram
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874444
+    m_Localized: Tackle
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874445
+    m_Localized: After running a set distance, unleash a fierce forward ram
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874446
+    m_Localized: Vajra Mountain Breaker
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874447
+    m_Localized: Invulnerable golden twin-blast charge crushes hordes!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874448
+    m_Localized: Hunter's Chain Sickle
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874449
+    m_Localized: Sickle
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874450
+    m_Localized: Throws a chain sickle that pulls enemies on return
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874451
+    m_Localized: Crimson Moon Scythes
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874452
+    m_Localized: Twin crossing scythes reap packs with guaranteed crits!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874453
+    m_Localized: Granny's Silver Shears
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874454
+    m_Localized: Shears
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874455
+    m_Localized: Autonomous floating shears dart to tough foes and snip
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874456
+    m_Localized: Twin-Wing Shura Shears
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874457
+    m_Localized: Crimson-gold shears dance and inflict cursed bleeding!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874458
+    m_Localized: Venom Berry Trap
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874459
+    m_Localized: Trap
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874460
+    m_Localized: Drops berry traps behind you that blast and slow foes
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874461
+    m_Localized: Sleeping Briar Sanctuary
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874462
+    m_Localized: Blasts leave briar fields that snare foes and drain HP!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874463
+    m_Localized: Matchgirl's Flame Pillar
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874464
+    m_Localized: Pillar
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874465
+    m_Localized: Calls crimson flame pillars down on distant heavy foes
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874466
+    m_Localized: Divine Crimson Thunder
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874467
+    m_Localized: Massive crimson lightning stuns & chains to 4 nearby foes!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874468
+    m_Localized: Warrior's Might
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874469
+    m_Localized: Might
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874470
+    m_Localized: All weapon damage +20%
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874471
+    m_Localized: Forest Stride
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874472
+    m_Localized: Speed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874473
+    m_Localized: Movement speed +11%
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874474
+    m_Localized: Art of Mikiri
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874475
+    m_Localized: Mikiri
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874476
+    m_Localized: Mikiri range +20% & counter damage +35%
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874477
+    m_Localized: Vessel of Spirit
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874478
+    m_Localized: Spirit
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874479
+    m_Localized: Spirit gain +25% & Awakening duration +2s
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874480
+    m_Localized: Relentless Haste
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874481
+    m_Localized: Haste
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874482
+    m_Localized: Weapon cooldown -10%
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874483
+    m_Localized: Hearty Reach
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874484
+    m_Localized: Area
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874485
+    m_Localized: Attack area & zone size +16%
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874486
+    m_Localized: Sturdy Red Hood
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874487
+    m_Localized: Armor
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874488
+    m_Localized: Max HP +22, Heal +22, Damage taken -8%
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874489
+    m_Localized: Greedy Basket
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874490
+    m_Localized: Magnet
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874491
+    m_Localized: XP gem pickup radius +28%
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874492
+    m_Localized: Hunter's Precision
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874493
+    m_Localized: Crit
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874494
+    m_Localized: "Crit chance +12% (2.0\xD7 critical damage)"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874495
+    m_Localized: Crimson Bandolier
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874496
+    m_Localized: Blast
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874497
+    m_Localized: Knockback +16% & +1 Projectile at LV3 and LV5
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874498
+    m_Localized: Regen Rose Cloak
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874499
+    m_Localized: Thorns
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874500
+    m_Localized: HP regen +1.6/s & retaliate against attackers
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874501
+    m_Localized: Twin-Wolf Echo Bell
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874502
+    m_Localized: EchoBell
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874503
+    m_Localized: '[CHEST RELIC] +1 Projectiles & Multi-Hits on all weapons'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874504
+    m_Localized: Permanently adds +1 count to all projectiles, strikes, and orbits!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874505
+    m_Localized: Scarlet Mikiri Watch
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874506
+    m_Localized: Watch
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874507
+    m_Localized: '[CHEST RELIC] Mikiri resets all cooldowns & heals +10 HP'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874508
+    m_Localized: Every successful Mikiri Counter resets all weapon cooldowns and heals 10 HP!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874509
+    m_Localized: Silver Wolf Execution Fang
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874510
+    m_Localized: ExecFang
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874511
+    m_Localized: '[CHEST RELIC] Execute low-HP foes & trigger shockwaves'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874512
+    m_Localized: Non-boss foes below 20% HP are instantly executed with a blast wave!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874513
+    m_Localized: Crimson Vampire Brooch
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874514
+    m_Localized: VampPin
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874515
+    m_Localized: '[CHEST RELIC] Heal on kills & +4s Awakening duration'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874516
+    m_Localized: Heal 6 HP every 10 kills and extend Awakening duration by +4s!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874517
+    m_Localized: Violet Storm Crest
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874518
+    m_Localized: Storm
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874519
+    m_Localized: '[CHEST RELIC] Hits trigger violet chain lightning'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874520
+    m_Localized: 28% chance on hit to arc violet lightning across 3 nearby enemies!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874521
+    m_Localized: Giant-Slayer Silver Shot
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874522
+    m_Localized: Slayer
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874523
+    m_Localized: '[CHEST RELIC] +45% Elite/Boss DMG & -12% damage taken'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874524
+    m_Localized: Deal +45% damage to Elites & Bosses and take -12% damage!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874525
+    m_Localized: Golden Dice of Fate
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874526
+    m_Localized: FateDice
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874527
+    m_Localized: '[CHEST RELIC] +3 Rerolls, +25% XP & +15% Crit Chance'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874528
+    m_Localized: Immediately gain +3 Rerolls, +25% XP gain, and +15% Crit chance!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874529
+    m_Localized: Full Moon Gale Cloak
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874530
+    m_Localized: GaleCape
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874531
+    m_Localized: '[CHEST RELIC] +18% Speed, -16% Cooldown & +35% Mikiri'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874532
+    m_Localized: Gain +18% move speed, -16% cooldowns, and +35% Mikiri window!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874533
+    m_Localized: Mirage Hood Mirror
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874534
+    m_Localized: Mirage
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874535
+    m_Localized: '[CHEST RELIC] Mikiri & Awakening clones slash & explode'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874536
+    m_Localized: Afterimages from Mikiri & Awakening stay behind to slash and detonate!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874537
+    m_Localized: Hunter's Silver Chain
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874538
+    m_Localized: Chain
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874539
+    m_Localized: '[CHEST RELIC] Knocked-back wolves slam others in chains'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874540
+    m_Localized: Heavy knockbacks send wolves colliding into others like billiard balls!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874541
+    m_Localized: Shura Dragon-Scale Charm
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874542
+    m_Localized: Scales
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874543
+    m_Localized: '[CHEST RELIC] Up to +75% DMG at low HP & Auto-Mikiri'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874544
+    m_Localized: Gain up to +75% damage from missing HP & unleash auto-Mikiri when hit!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874545
+    m_Localized: Granny's Fiery Spice Jar
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874546
+    m_Localized: SpiceJar
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874547
+    m_Localized: '[CHEST RELIC] Blasts & zones melt armor (+30% DMG & Slow)'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874548
+    m_Localized: Blasts and hazard zones inflict 5s armor melt (+30% DMG) & -25% slow!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874549
+    m_Localized: Glutton's Golden Spoon
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874550
+    m_Localized: Spoon
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874551
+    m_Localized: '[CHEST RELIC] Pickups buff Haste/Area + Overheal +4 Max HP'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874552
+    m_Localized: Pickups grant up to +30% Haste & +24% Area; healing at full HP adds +4 Max HP!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874553
+    m_Localized: Crimson Blood Pact
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874554
+    m_Localized: BloodPact
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874555
+    m_Localized: "[CHEST RELIC] -20% Max HP for +1 Projectiles & 2.75\xD7 Crits"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1668874556
+    m_Localized: "Sacrifice 20% Max HP for +1 Projectiles & boost Crit multiplier to 2.75\xD7!"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964842659840
+    m_Localized: SELECT STAGE  (KEYS Q / E)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214272
+    m_Localized: SELECT STAGE
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214273
+    m_Localized: "\u2713 CLEARED"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214274
+    m_Localized: ENTER {0}! {1}
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214275
+    m_Localized: '[HARD] ENTER {0}! {1}'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214276
+    m_Localized: '[ENDLESS] ENTER {0}! {1}'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214277
+    m_Localized: Full Moon Forest
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214278
+    m_Localized: Forest
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214279
+    m_Localized: Classic moonlit survival among ancient pines & lanterns
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214280
+    m_Localized: "Balanced classic arena | XP: \xD71.00 | Score: \xD71.00"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214281
+    m_Localized: Silver Frost Gorge
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214282
+    m_Localized: Frost
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214283
+    m_Localized: Frozen alpine gorge shattered by glacial frost novas
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214284
+    m_Localized: "Frost Novas shatter & freeze wolves! | XP: \xD71.15 | Score: \xD71.15"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214285
+    m_Localized: Crimson Castle Ruins
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214286
+    m_Localized: Ruins
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214287
+    m_Localized: Gothic stone ruins lit by crimson braziers & power sigils
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214288
+    m_Localized: "Blood Sigils (+20% DMG & +30% Spirit) | XP: \xD71.25 | Score: \xD71.30"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214289
+    m_Localized: Endless
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214290
+    m_Localized: Infinite survival loops! Slay Alpha Bosses every 3 min to escalate
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214291
+    m_Localized: "No time limit | Escalating loops & bonus chests | Score: \xD71.25 + Loop Bonus"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214292
+    m_Localized: "[ENDLESS \xB7 LOOP {0}]  {1:00}:{2:00}  |  {3}{4}"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214293
+    m_Localized: "  \u2605SIGIL +20%"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214294
+    m_Localized: LOOP {0} CLEARED! ONWARD!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214295
+    m_Localized: ENDLESS COMPLETE!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214296
+    m_Localized: LOOP {0} OVERLORD WOLF APPEARED!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214297
+    m_Localized: 'Shura Overlord: Big Bad Wolf (LOOP {0})'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214298
+    m_Localized: FROST SHATTER!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214299
+    m_Localized: BLOOD SIGIL! +20% DMG & +30% SPIRIT
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214300
+    m_Localized: ENDLESS RECORD! LOOP {0} ({1:00}:{2:00})
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214301
+    m_Localized: '{0} CLEARED! ALPHA BOSS SLAIN!'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214302
+    m_Localized: 'CRIMSON HARD CLEARED: {0}!'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214303
+    m_Localized: Endless (LOOP {0})
+    m_Metadata:
+      m_Items: []
+  - m_Id: 6964876214304
+    m_Localized: "{0} \xB7 {1}   |   Time: {2:00}:{3:00}   |   LV {4}   |   Total DMG: {5}\nKills: {6}   |   Mikiri: {7}   |   Relics: {8}"
+    m_Metadata:
+      m_Items: []
+  references:
+    version: 2
+    RefIds: []
