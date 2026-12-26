@@ -103,6 +103,7 @@ namespace RedHoodSurvivor
         private float _auraPulseTimer;
         private float _auraRingVfxTimer;
         private float _shadowBlinkTimer;
+        private float _bossEntranceGuardTimer;
         private Renderer[] _bodyRenderers;
         private MaterialPropertyBlock _hitMpb;
         private bool _flashApplied;
@@ -130,6 +131,7 @@ namespace RedHoodSurvivor
             _auraPulseTimer = 0.2f;
             _auraRingVfxTimer = 0.4f;
             _shadowBlinkTimer = UnityEngine.Random.Range(2.0f, 3.2f);
+            _bossEntranceGuardTimer = (kind == WolfKind.AlphaBoss || kind == WolfKind.LumberBruteMidBoss || kind == WolfKind.GrannyMidBoss || kind == WolfKind.TwinFangMidBoss) ? 1.8f : 0f;
             BilliardCooldown = 0f;
             PlayerWasInTelegraph = false;
             HitPlayerThisLunge = false;
@@ -199,7 +201,7 @@ namespace RedHoodSurvivor
                     break;
 
                 case WolfKind.GrannyMidBoss:
-                    MaxHp = 440f * hpScale;
+                    MaxHp = 3000f * hpScale;
                     MoveSpeed = 4.2f * speedMult;
                     ContactDamage = 22f * dmgMult;
                     HitRadius = 1.45f;
@@ -207,7 +209,7 @@ namespace RedHoodSurvivor
                     break;
 
                 case WolfKind.LumberBruteMidBoss:
-                    MaxHp = 430f * hpScale;
+                    MaxHp = 2200f * hpScale;
                     MoveSpeed = 3.9f * speedMult;
                     ContactDamage = 24f * dmgMult;
                     HitRadius = 1.52f;
@@ -215,7 +217,7 @@ namespace RedHoodSurvivor
                     break;
 
                 case WolfKind.TwinFangMidBoss:
-                    MaxHp = 290f * hpScale;
+                    MaxHp = 2150f * hpScale;
                     MoveSpeed = 5.1f * speedMult;
                     ContactDamage = 20f * dmgMult;
                     HitRadius = 1.25f;
@@ -255,7 +257,7 @@ namespace RedHoodSurvivor
                     break;
 
                 case WolfKind.AlphaBoss:
-                    MaxHp = 1450f * hpScale;
+                    MaxHp = 11500f * hpScale;
                     MoveSpeed = 4.9f * speedMult;
                     ContactDamage = 28f * dmgMult;
                     HitRadius = 1.85f;
@@ -384,14 +386,17 @@ namespace RedHoodSurvivor
             float dist = toPlayer.magnitude;
             Vector3 dir = dist > 0.001f ? toPlayer / dist : Vector3.forward;
 
-            float baseScale = WolfVisualBuilder.GetScaleForKind(Kind);
+            float baseScale = (_rig != null && _rig.BasePivotScale > 0.01f)
+                ? _rig.BasePivotScale
+                : WolfVisualBuilder.GetScaleForKind(Kind);
             if (_hitFlashTimer > 0f)
             {
                 _hitFlashTimer -= dt;
                 float flashU = Mathf.Clamp01(_hitFlashTimer / 0.085f);
                 if (_rig != null && _rig.BodyPivot != null)
                 {
-                    _rig.BodyPivot.localScale = Vector3.one * baseScale * (1f + 0.14f * flashU);
+                    float pulse = _rig.UsesBipedModel ? 0.075f : 0.14f;
+                    _rig.BodyPivot.localScale = Vector3.one * baseScale * (1f + pulse * flashU);
                 }
                 ApplyHitFlashEmission(_hitFlashColor * flashU);
             }
@@ -463,6 +468,8 @@ namespace RedHoodSurvivor
                     }
                 }
             }
+
+            if (_bossEntranceGuardTimer > 0f) _bossEntranceGuardTimer -= dt;
 
             if (_stunTimer > 0f)
             {
@@ -686,10 +693,17 @@ namespace RedHoodSurvivor
         void AnimateGait(float dt, float factor, float scale)
         {
             if (_rig == null || _rig.BodyPivot == null) return;
+
+            if (_rig.UsesBipedModel)
+            {
+                AnimateBipedBoss(dt, factor);
+                return;
+            }
+
             _animTime += dt * 11f * factor;
             float bob = Mathf.Abs(Mathf.Sin(_animTime)) * 0.09f * factor;
             Vector3 bp = _rig.BodyPivot.localPosition;
-            bp.y = 0.45f * scale + bob;
+            bp.y = _rig.BasePivotY + bob;
             _rig.BodyPivot.localPosition = bp;
 
             if (_rig.Legs != null && _rig.Legs.Length == 4)
@@ -706,10 +720,113 @@ namespace RedHoodSurvivor
             }
         }
 
+        void AnimateBipedBoss(float dt, float factor)
+        {
+            float baseRate = Kind == WolfKind.TwinFangMidBoss ? 8.8f : (Kind == WolfKind.AlphaBoss ? 6.4f : 7.0f);
+            bool lunging = Phase == AiPhase.Lunge;
+            bool winding = Phase == AiPhase.Windup;
+            bool stunned = _stunTimer > 0f;
+
+            float rate = stunned ? 2.4f : (lunging ? baseRate * 1.55f : (winding ? 4.5f : baseRate * factor));
+            _animTime += dt * rate;
+            float s = Mathf.Sin(_animTime);
+            float c = Mathf.Cos(_animTime);
+
+            float bobAmp = stunned ? 0.02f : (winding ? -0.10f : (lunging ? 0.09f : 0.065f * factor));
+            float bobY = winding ? bobAmp : Mathf.Abs(s) * bobAmp;
+            Vector3 bp = _rig.BodyPivot.localPosition;
+            bp.y = _rig.BasePivotY + bobY;
+            _rig.BodyPivot.localPosition = bp;
+
+            if (stunned)
+            {
+                float sway = Mathf.Sin(_animTime) * 10f;
+                _rig.Hips.SetAngles(6f, 0f, sway * 0.4f);
+                _rig.Spine.SetAngles(10f, sway * 0.6f, sway * 0.5f);
+                _rig.Spine01.SetAngles(6f, 0f, 0f);
+                _rig.HeadBone.SetAngles(14f, -sway, 0f);
+                _rig.LeftUpLeg.SetAngles(0f, 0f, 0f);
+                _rig.LeftLeg.SetAngles(0f, 0f, 0f);
+                _rig.RightUpLeg.SetAngles(0f, 0f, 0f);
+                _rig.RightLeg.SetAngles(0f, 0f, 0f);
+                _rig.LeftArm.SetAngles(12f, 0f, 18f);
+                _rig.RightArm.SetAngles(12f, 0f, -18f);
+                _rig.LeftForeArm.SetAngles(-22f, 0f, 0f);
+                _rig.RightForeArm.SetAngles(-22f, 0f, 0f);
+                return;
+            }
+
+            if (winding)
+            {
+                // Telegraph crouch & roar stance (arms pulled wide back, torso crouched forward)
+                float tremble = Mathf.Sin(Time.time * 42f) * 2.5f;
+                _rig.Hips.SetAngles(10f, tremble, 0f);
+                _rig.Spine.SetAngles(14f, 0f, 0f);
+                _rig.Spine01.SetAngles(8f, 0f, 0f);
+                _rig.HeadBone.SetAngles(-14f, tremble * 1.4f, 0f);
+
+                _rig.LeftUpLeg.SetAngles(-20f, 0f, -4f);
+                _rig.LeftLeg.SetAngles(36f, 0f, 0f);
+                _rig.RightUpLeg.SetAngles(-20f, 0f, 4f);
+                _rig.RightLeg.SetAngles(36f, 0f, 0f);
+
+                _rig.LeftArm.SetAngles(-34f, -14f, -12f);
+                _rig.RightArm.SetAngles(-34f, 14f, 12f);
+                _rig.LeftForeArm.SetAngles(-42f, 0f, 0f);
+                _rig.RightForeArm.SetAngles(-42f, 0f, 0f);
+                return;
+            }
+
+            // Active bipedal stride (Chase or fierce Lunge sprint)
+            float strideAmp = lunging ? 42f : 32f * factor;
+            float legL = s * strideAmp;
+            float legR = -s * strideAmp;
+            float kneeL = Mathf.Max(0f, -c) * (lunging ? 54f : 42f) + (lunging ? 12f : 6f);
+            float kneeR = Mathf.Max(0f, c) * (lunging ? 54f : 42f) + (lunging ? 12f : 6f);
+
+            float torsoPitch = lunging ? 26f : 11f;
+            float torsoYaw = s * (lunging ? 12f : 8f);
+            float hipRoll = s * (lunging ? 3.5f : 2.5f);
+
+            _rig.Hips.SetAngles(torsoPitch * 0.25f, -torsoYaw * 0.45f, hipRoll);
+            _rig.Spine.SetAngles(torsoPitch * 0.45f, torsoYaw * 0.75f, -hipRoll * 0.5f);
+            _rig.Spine01.SetAngles(torsoPitch * 0.30f, torsoYaw * 0.45f, 0f);
+            _rig.HeadBone.SetAngles(-torsoPitch * 0.55f, -torsoYaw * 0.65f, 0f);
+
+            _rig.LeftUpLeg.SetAngles(-legL, 0f, 0f);
+            _rig.LeftLeg.SetAngles(kneeL, 0f, 0f);
+            _rig.RightUpLeg.SetAngles(-legR, 0f, 0f);
+            _rig.RightLeg.SetAngles(kneeR, 0f, 0f);
+
+            // Bring arms naturally down from 45° A-pose into clawed combat stride (opposite legs)
+            float armBaseDown = 22f;
+            float armSwing = lunging ? 38f : 26f * factor;
+            float armForwardBias = lunging ? 22f : 8f;
+            _rig.LeftArm.SetAngles(armForwardBias + s * armSwing, 0f, armBaseDown);
+            _rig.RightArm.SetAngles(armForwardBias - s * armSwing, 0f, -armBaseDown);
+            _rig.LeftForeArm.SetAngles(-(lunging ? 48f : 34f) + Mathf.Max(0f, s) * 14f, 0f, 0f);
+            _rig.RightForeArm.SetAngles(-(lunging ? 48f : 34f) + Mathf.Max(0f, -s) * 14f, 0f, 0f);
+        }
+
         public void ApplyDamage(float amount, Vector3 knockbackDir, float knockbackForce, bool allowExecute = true, bool isCrit = false, DamageSourceId source = DamageSourceId.RelicsAndEnv)
         {
             if (IsDead) return;
             if (_vulnTimer > 0f) amount *= 1.30f;
+
+            // Boss durability: brief entrance guard so bosses always enter the arena cleanly + per-hit cap against instant melt
+            if (IsBoss && amount > 0f)
+            {
+                if (_bossEntranceGuardTimer > 0f)
+                {
+                    amount *= 0.25f;
+                }
+                float maxSingleHit = MaxHp * (Kind == WolfKind.AlphaBoss ? 0.06f : 0.09f);
+                if (amount > maxSingleHit)
+                {
+                    amount = maxSingleHit;
+                }
+            }
+
             float dealt = Mathf.Min(Mathf.Max(0f, CurrentHp), Mathf.Max(0f, amount));
             if (dealt > 0f) CombatDamageTracker.RecordDamage(source, dealt);
             CurrentHp -= amount;
@@ -735,7 +852,7 @@ namespace RedHoodSurvivor
                 }
             }
 
-            float resistance = IsBoss ? 0.22f : (Kind == WolfKind.ArmoredBrute ? 0.30f : 1f);
+            float resistance = Kind == WolfKind.AlphaBoss ? 0.12f : (IsBoss ? 0.18f : (Kind == WolfKind.ArmoredBrute ? 0.30f : 1f));
             if (knockbackDir.sqrMagnitude > 0.0001f)
             {
                 _knockbackVel += knockbackDir.normalized * (knockbackForce * resistance);

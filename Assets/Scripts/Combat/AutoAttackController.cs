@@ -190,8 +190,8 @@ namespace RedHoodSurvivor
             _windConeVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentWind, Palette.VfxCoreWhite, 2, 7.0f, 0.68f, 1.95f, true);
             _tempestRingVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentMikiri, Palette.VfxCoreWhite, 1, 6.5f, 0.78f, 2.10f, true);
             _tempestConeVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentMikiri, Palette.VfxCoreWhite, 2, 8.5f, 0.72f, 2.05f, true);
-            _auraVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentAura, Palette.AccentEvoGold, 8, 2.4f, 0.46f, 1.60f, true);
-            _infernoVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentDanger, Palette.AccentEvoGold, 8, 3.2f, 0.54f, 1.75f, true);
+            _auraVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentAura, Palette.AccentEvoGold, 13, 2.8f, 0.42f, 1.75f, true);
+            _infernoVfxMat = ToonMaterialFactory.CreateVfx(Palette.AccentDanger, Palette.AccentEvoGold, 13, 3.8f, 0.50f, 1.95f, true);
             _roseBladeMat = ToonMaterialFactory.CreateVfx(Palette.RedHoodPrimary, Palette.AccentHellfire, 0, 6.0f, 0.86f, 2.25f, true);
             _roseEvoBladeMat = ToonMaterialFactory.CreateVfx(Palette.AccentEvoGold, Palette.RedHoodPrimary, 0, 8.0f, 0.88f, 2.35f, true);
             _flamePillarMat = ToonMaterialFactory.CreateVfx(Palette.AccentDanger, Palette.AccentAura, 2, 7.5f, 0.84f, 2.25f, true);
@@ -996,6 +996,11 @@ namespace RedHoodSurvivor
             float dmg = (evo ? 26f : 12f + (AuraLevel - 1) * 4.5f) * DamageMultiplier * (awakened ? 1.3f : 1f);
             float kb = (evo ? 5.5f : 2.5f) * KnockbackMultiplier;
             DamageInRadius(origin, radius, dmg, kb, DamageSourceId.WeaponAura);
+            if (FeelAndVfxManager.Instance != null && (evo || Random.value < 0.55f))
+            {
+                Color c = evo ? Palette.AccentDanger : Palette.AccentAura;
+                FeelAndVfxManager.Instance.PlayTurbulentFirePlume(origin + Vector3.up * 0.1f, c, Palette.AccentEvoGold, evo ? 6 : 3, radius * 0.68f, 0.85f, 0.90f, 1.85f);
+            }
         }
 
         void FireIronBaguette(bool awakened, bool evo)
@@ -1031,7 +1036,12 @@ namespace RedHoodSurvivor
             if (FeelAndVfxManager.Instance != null)
             {
                 Color c = evo ? Palette.AccentEvoGold : Palette.AccentBread;
-                if (evo) FeelAndVfxManager.Instance.PlayMagicCircle(origin, 1.2f, radius * 1.85f, Palette.AccentEvoGold, Palette.VfxCoreWhite, 0.36f, 165f);
+                if (evo)
+                {
+                    FeelAndVfxManager.Instance.PlayShockwaveRing(origin, 1.1f, radius * 1.95f, Palette.AccentEvoGold, Palette.VfxCoreWhite, 0.28f);
+                    FeelAndVfxManager.Instance.PlayImpactCrown(origin, 0.9f, radius * 1.45f, 1.35f, Palette.AccentEvoGold, Palette.VfxCoreWhite, 0.24f);
+                    FeelAndVfxManager.Instance.PlayTurbulentRibbonSwirl(origin + Vector3.up * 0.55f, Palette.AccentEvoGold, Palette.VfxCoreWhite, 8, radius * 0.45f, 1.15f, 2.2f);
+                }
                 FeelAndVfxManager.Instance.PlayStarGlitter(origin + aim * 1.8f + Vector3.up * 0.6f, c, evo ? 12 : 6, radius * 0.55f, 1.1f);
                 FeelAndVfxManager.Instance.PlayImpactSmoke(origin + aim * 1.6f, c, 5, 0.85f);
             }
@@ -1159,13 +1169,13 @@ namespace RedHoodSurvivor
 
         void OnAppleDetonated(Vector3 center, float radius, float dmg, bool evo)
         {
-            TriggerAreaBurst(center, radius, dmg, evo ? Palette.AccentEvoGold : Palette.RedHoodPrimary, (evo ? 15f : 10f) * KnockbackMultiplier, DamageSourceId.WeaponAppleBomb);
+            TriggerAreaBurst(center, radius, dmg, evo ? Palette.AccentAura : Palette.RedHoodPrimary, (evo ? 15f : 10f) * KnockbackMultiplier, DamageSourceId.WeaponAppleBomb, evo);
             if (evo)
             {
                 for (int s = 0; s < 3; s++)
                 {
                     Vector3 subPos = center + Quaternion.Euler(0f, s * 120f + Random.Range(0f, 40f), 0f) * Vector3.forward * (radius * 0.65f);
-                    TriggerAreaBurst(subPos, radius * 0.58f, dmg * 0.45f, Palette.AccentDanger, 8f, DamageSourceId.WeaponAppleBomb);
+                    TriggerAreaBurst(subPos, radius * 0.58f, dmg * 0.45f, Palette.AccentDanger, 8f, DamageSourceId.WeaponAppleBomb, false);
                 }
             }
         }
@@ -1250,7 +1260,7 @@ namespace RedHoodSurvivor
             }
         }
 
-        void TriggerAreaBurst(Vector3 center, float radius, float dmg, Color color, float kb, DamageSourceId source = DamageSourceId.RelicsAndEnv)
+        void ApplyExplosionDamageAndDebuffs(Vector3 center, float radius, float dmg, float kb, DamageSourceId source)
         {
             if (_relics.Contains(RelicKind.RelicHotSpice) && EnemyManager.Instance != null)
             {
@@ -1270,16 +1280,15 @@ namespace RedHoodSurvivor
                 }
             }
             DamageInRadius(center, radius, dmg, kb, source);
+        }
+
+        void TriggerAreaBurst(Vector3 center, float radius, float dmg, Color color, float kb, DamageSourceId source = DamageSourceId.RelicsAndEnv, bool isNova = false)
+        {
+            ApplyExplosionDamageAndDebuffs(center, radius, dmg, kb, source);
             if (FeelAndVfxManager.Instance != null)
             {
-                FeelAndVfxManager.Instance.PlayMagicCircle(center, radius * 0.55f, radius * 2.15f, color, Palette.VfxCoreWhite, 0.36f, 165f);
-                FeelAndVfxManager.Instance.PlayImpactCrown(center, radius * 0.45f, radius * 1.75f, Mathf.Clamp(radius * 0.55f, 1.05f, 2.3f), color, Palette.VfxCoreWhite, 0.26f);
-                FeelAndVfxManager.Instance.PlayDistortionWave(center, radius * 0.55f, radius * 2.30f, 0.26f, color);
-                FeelAndVfxManager.Instance.PlayDirectionalSparks(center + Vector3.up * 0.48f, Vector3.zero, color, 14, 1.25f, 1.05f, 2.25f);
-                FeelAndVfxManager.Instance.PlayStarGlitter(center + Vector3.up * 0.60f, color, 8, radius * 0.55f, 1.05f, 2.15f);
-                FeelAndVfxManager.Instance.PlayImpactSmoke(center, color, 5, radius * 0.42f);
-                FeelAndVfxManager.Instance.PlayLightFlash(center, color, 5.4f, radius * 2.5f, 0.20f);
-                FeelAndVfxManager.Instance.PlayGroundScorch(center, radius * 0.85f, color, 1.20f);
+                Color coreCol = isNova ? Palette.AccentEvoGold : Palette.VfxCoreWhite;
+                FeelAndVfxManager.Instance.PlayFireballExplosion(center, radius, color, coreCol, isNova);
             }
             if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayExplosion(center);
         }
@@ -1638,19 +1647,16 @@ namespace RedHoodSurvivor
                 }
                 strikePos.y = 0f;
 
-                Material pillarMat = evo ? _thunderPillarMat : _flamePillarMat;
-                SpawnVfx(ProceduralVfxMeshes.GetTornadoCone(), pillarMat, strikePos, Quaternion.identity,
-                    new Vector3(blastR * 0.34f, 4.6f, blastR * 0.34f),
-                    new Vector3(blastR * 0.92f, 5.6f, blastR * 0.92f),
-                    720f, 0.32f);
-
+                ApplyExplosionDamageAndDebuffs(strikePos, blastR, dmg, 11f * KnockbackMultiplier, DamageSourceId.WeaponFlamePillar);
                 if (FeelAndVfxManager.Instance != null)
                 {
-                    Color boltCol = evo ? Palette.AccentEvoGold : Palette.AccentDanger;
-                    FeelAndVfxManager.Instance.PlayChainLightningArc(strikePos + Vector3.up * 8.5f, strikePos + Vector3.up * 0.15f, boltCol, true);
+                    FeelAndVfxManager.Instance.PlayFlamePillarStrike(strikePos, blastR, evo);
                 }
-
-                TriggerAreaBurst(strikePos, blastR, dmg, evo ? Palette.AccentEvoGold : Palette.AccentDanger, 11f * KnockbackMultiplier, DamageSourceId.WeaponFlamePillar);
+                if (SynthAudioManager.Instance != null)
+                {
+                    if (evo) SynthAudioManager.Instance.PlayLightning(strikePos);
+                    SynthAudioManager.Instance.PlayExplosion(strikePos);
+                }
 
                 if (evo)
                 {

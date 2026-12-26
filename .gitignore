@@ -45,3 +45,6 @@ sysinfo.txt
 *.unitypackage
 *.app
 crashlytics-build.properties
+
+# Local raw audio backups (not packed in builds or repo)
+AudioRawBackup/

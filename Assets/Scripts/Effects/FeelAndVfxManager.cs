@@ -45,6 +45,8 @@ namespace RedHoodSurvivor
         private ObjectPool<ParticleSystem> _streakPool;
         private ObjectPool<ParticleSystem> _glitterPool;
         private ObjectPool<ParticleSystem> _smokePool;
+        private ObjectPool<ParticleSystem> _turbulentFlamePool;
+        private ObjectPool<ParticleSystem> _turbulentRibbonPool;
         private ObjectPool<TextMeshPro> _floatingTextPool;
         private ObjectPool<VfxMeshEffect> _vfxMeshPool;
         private ObjectPool<LineRenderer> _lightningPool;
@@ -61,6 +63,9 @@ namespace RedHoodSurvivor
         private Material _magicCircleFxMat;
         private Material _awakeMagicCircleMat;
         private Material _crownFxMat;
+        private Material _fireballDomeMat;
+        private Material _flameColumnMat;
+        private Material _crystalSpikeMat;
         private Material _distortSlashMat;
         private Material _distortRingMat;
         private Material _afterimageFxMat;
@@ -141,14 +146,17 @@ namespace RedHoodSurvivor
             _vortexFxMat = ToonMaterialFactory.CreateVfx(Palette.AccentAura, Palette.VfxCoreWhite, 2, 6.5f, 0.90f, 2.90f, true);
             _slashFxMat = ToonMaterialFactory.CreateVfx(Palette.AccentDanger, Palette.VfxCoreWhite, 0, 7.5f, 0.96f, 3.10f, true);
             _magicCircleFxMat = ToonMaterialFactory.CreateVfx(Palette.AccentEvoGold, Palette.VfxCoreWhite, 8, 2.4f, 0.78f, 2.05f, true);
-            _awakeMagicCircleMat = ToonMaterialFactory.CreateVfx(Palette.RedHoodPrimary, Palette.AccentEvoGold, 8, 3.0f, 0.56f, 1.75f, true);
+            _awakeMagicCircleMat = ToonMaterialFactory.CreateVfx(Palette.RedHoodPrimary, Palette.AccentEvoGold, 13, 3.6f, 0.62f, 1.90f, true);
             _crownFxMat = ToonMaterialFactory.CreateVfx(Palette.AccentAura, Palette.VfxCoreWhite, 9, 5.2f, 0.78f, 2.15f, true);
+            _fireballDomeMat = ToonMaterialFactory.CreateVfx(Palette.RedHoodPrimary, Palette.AccentEvoGold, 10, 4.2f, 0.95f, 3.10f, false);
+            _flameColumnMat = ToonMaterialFactory.CreateVfx(Palette.AccentDanger, Palette.AccentEvoGold, 2, 8.2f, 0.88f, 2.55f, true);
+            _crystalSpikeMat = ToonMaterialFactory.CreateVfx(Palette.FrostCrystal, Palette.VfxCoreWhite, 15, 3.0f, 0.92f, 2.45f, true);
             _distortSlashMat = ToonMaterialFactory.CreateDistortion(Palette.AccentMikiri, Palette.VfxCoreWhite, 0, 0.048f, 4.8f, 0.90f);
             _distortRingMat = ToonMaterialFactory.CreateDistortion(Palette.AccentMikiri, Palette.VfxCoreWhite, 1, 0.044f, 4.2f, 0.88f);
             _afterimageFxMat = ToonMaterialFactory.CreateVfx(Palette.AccentMikiri, Palette.VfxCoreWhite, 1, 4.0f, 0.68f, 2.45f, true);
             _ghost3dFxMat = ToonMaterialFactory.CreateVfx(Palette.AccentMikiri, Palette.VfxCoreWhite, 6, 4.5f, 0.84f, 2.85f, true);
             _scorchFxMat = ToonMaterialFactory.CreateVfx(Palette.Shadow, Palette.AccentHellfire, 7, 2.2f, 0.68f, 2.35f, false);
-            _landingFxMat = ToonMaterialFactory.CreateVfx(Palette.RedHoodPrimary, Palette.VfxCoreWhite, 8, 3.2f, 0.66f, 2.25f, true);
+            _landingFxMat = ToonMaterialFactory.CreateVfx(Palette.RedHoodPrimary, Palette.VfxCoreWhite, 14, 3.2f, 0.72f, 2.05f, true);
 
             _bakedGhostMeshes = new Mesh[10];
             for (int i = 0; i < _bakedGhostMeshes.Length; i++)
@@ -213,6 +221,34 @@ namespace RedHoodSurvivor
                 maxSize: 36
             );
 
+            _turbulentFlamePool = new ObjectPool<ParticleSystem>(
+                createFunc: CreatePooledTurbulentFlame,
+                actionOnGet: ps => ps.gameObject.SetActive(true),
+                actionOnRelease: ps =>
+                {
+                    ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                    ps.gameObject.SetActive(false);
+                },
+                actionOnDestroy: ps => { if (ps != null) Destroy(ps.gameObject); },
+                collectionCheck: false,
+                defaultCapacity: 18,
+                maxSize: 56
+            );
+
+            _turbulentRibbonPool = new ObjectPool<ParticleSystem>(
+                createFunc: CreatePooledTurbulentRibbon,
+                actionOnGet: ps => ps.gameObject.SetActive(true),
+                actionOnRelease: ps =>
+                {
+                    ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                    ps.gameObject.SetActive(false);
+                },
+                actionOnDestroy: ps => { if (ps != null) Destroy(ps.gameObject); },
+                collectionCheck: false,
+                defaultCapacity: 14,
+                maxSize: 44
+            );
+
             _floatingTextPool = new ObjectPool<TextMeshPro>(
                 createFunc: CreatePooledText,
                 actionOnGet: t => t.gameObject.SetActive(true),
@@ -234,8 +270,8 @@ namespace RedHoodSurvivor
                 actionOnRelease: fx => fx.gameObject.SetActive(false),
                 actionOnDestroy: fx => { if (fx != null) Destroy(fx.gameObject); },
                 collectionCheck: false,
-                defaultCapacity: 22,
-                maxSize: 80
+                defaultCapacity: 32,
+                maxSize: 120
             );
 
             _lightningPool = new ObjectPool<LineRenderer>(
@@ -652,6 +688,166 @@ namespace RedHoodSurvivor
             return ps;
         }
 
+        /// <summary>
+        /// Buoyant rising fire & ember plume with 3D turbulence (ParticleSystem.noise) and swelling-to-zero flame curve.
+        /// </summary>
+        ParticleSystem CreatePooledTurbulentFlame()
+        {
+            ActiveParticleSystemCount++;
+            var go = new GameObject("PooledTurbulentFlame");
+            go.transform.SetParent(transform, false);
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+            var main = ps.main;
+            main.playOnAwake = false;
+            main.loop = false;
+            main.useUnscaledTime = true;
+            main.duration = 0.75f;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.32f, 0.62f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(1.4f, 3.8f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.24f, 0.54f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.gravityModifier = -0.52f;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+
+            var emission = ps.emission;
+            emission.enabled = false;
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Circle;
+            shape.radius = 0.65f;
+            shape.rotation = new Vector3(-90f, 0f, 0f);
+
+            var noise = ps.noise;
+            noise.enabled = true;
+            noise.separateAxes = false;
+            noise.strength = 1.65f;
+            noise.frequency = 0.85f;
+            noise.scrollSpeed = 1.45f;
+            noise.damping = true;
+            noise.octaveCount = 2;
+            noise.quality = ParticleSystemNoiseQuality.Medium;
+
+            var sol = ps.sizeOverLifetime;
+            sol.enabled = true;
+            var flameSize = new AnimationCurve(
+                new Keyframe(0f, 0.42f),
+                new Keyframe(0.22f, 1.08f),
+                new Keyframe(0.65f, 0.72f),
+                new Keyframe(1f, 0f));
+            sol.size = new ParticleSystem.MinMaxCurve(1f, flameSize);
+
+            var col = ps.colorOverLifetime;
+            col.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[]
+                {
+                    new GradientColorKey(Palette.VfxCoreWhite, 0f),
+                    new GradientColorKey(Color.white, 0.35f),
+                    new GradientColorKey(Palette.RedHoodPrimary, 0.82f),
+                    new GradientColorKey(Palette.Shadow, 1f)
+                },
+                new[]
+                {
+                    new GradientAlphaKey(0f, 0f),
+                    new GradientAlphaKey(0.95f, 0.14f),
+                    new GradientAlphaKey(0.75f, 0.58f),
+                    new GradientAlphaKey(0f, 1f)
+                });
+            col.color = new ParticleSystem.MinMaxGradient(grad);
+
+            var renderer = go.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = _particleMat;
+            return ps;
+        }
+
+        /// <summary>
+        /// Turbulent 3D swirling HDR sparks with smooth ribbon trails (inspired by advanced curl-turbulence particle workflows).
+        /// </summary>
+        ParticleSystem CreatePooledTurbulentRibbon()
+        {
+            ActiveParticleSystemCount++;
+            var go = new GameObject("PooledTurbulentRibbon");
+            go.transform.SetParent(transform, false);
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+            var main = ps.main;
+            main.playOnAwake = false;
+            main.loop = false;
+            main.useUnscaledTime = true;
+            main.duration = 0.80f;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.38f, 0.68f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(2.6f, 6.2f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.14f, 0.28f);
+            main.gravityModifier = -0.24f;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+
+            var emission = ps.emission;
+            emission.enabled = false;
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = 0.65f;
+
+            var limitVel = ps.limitVelocityOverLifetime;
+            limitVel.enabled = true;
+            limitVel.separateAxes = false;
+            limitVel.limit = 2.2f;
+            limitVel.dampen = 0.18f;
+
+            var noise = ps.noise;
+            noise.enabled = true;
+            noise.separateAxes = false;
+            noise.strength = 2.45f;
+            noise.frequency = 0.75f;
+            noise.scrollSpeed = 1.85f;
+            noise.damping = true;
+            noise.octaveCount = 2;
+            noise.quality = ParticleSystemNoiseQuality.Medium;
+
+            var sol = ps.sizeOverLifetime;
+            sol.enabled = true;
+            sol.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0f));
+
+            var col = ps.colorOverLifetime;
+            col.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[]
+                {
+                    new GradientColorKey(Palette.VfxCoreWhite, 0f),
+                    new GradientColorKey(Color.white, 0.45f),
+                    new GradientColorKey(Color.white, 1f)
+                },
+                new[]
+                {
+                    new GradientAlphaKey(0.95f, 0f),
+                    new GradientAlphaKey(0.88f, 0.55f),
+                    new GradientAlphaKey(0f, 1f)
+                });
+            col.color = new ParticleSystem.MinMaxGradient(grad);
+
+            var trails = ps.trails;
+            trails.enabled = true;
+            trails.mode = ParticleSystemTrailMode.PerParticle;
+            trails.ratio = 0.65f;
+            trails.lifetime = new ParticleSystem.MinMaxCurve(0.28f);
+            trails.minVertexDistance = 0.09f;
+            trails.worldSpace = true;
+            trails.dieWithParticles = true;
+            trails.sizeAffectsWidth = true;
+            trails.inheritParticleColor = true;
+            trails.widthOverTrail = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0f));
+
+            var renderer = go.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = _particleMat;
+            renderer.trailMaterial = _streakMat;
+            return ps;
+        }
+
         LineRenderer CreatePooledLightning()
         {
             LightningPoolCreatedCount++;
@@ -775,8 +971,237 @@ namespace RedHoodSurvivor
             sol.enabled = true;
             sol.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0f));
 
+            var noise = _awakeningEmbers.noise;
+            noise.enabled = true;
+            noise.separateAxes = false;
+            noise.strength = 1.35f;
+            noise.frequency = 0.85f;
+            noise.scrollSpeed = 1.40f;
+            noise.damping = true;
+            noise.octaveCount = 2;
+
             var renderer = go.GetComponent<ParticleSystemRenderer>();
             renderer.sharedMaterial = _starGlitterMat;
+        }
+
+        public void PlayTurbulentFirePlume(Vector3 pos, Color flameColor, Color coreColor, int count = 10, float radius = 0.7f, float speedScale = 1f, float sizeScale = 1f, float hdrBoost = 1.95f)
+        {
+            if (_turbulentFlamePool == null) return;
+            int scaledCount = ReducedVfx ? Mathf.Max(3, Mathf.RoundToInt(count * 0.55f)) : count;
+            var ps = _turbulentFlamePool.Get();
+            ps.transform.position = pos;
+            var shape = ps.shape;
+            shape.radius = Mathf.Max(0.18f, radius);
+
+            var main = ps.main;
+            Color hdrFlame = new Color(flameColor.r * hdrBoost, flameColor.g * hdrBoost, flameColor.b * hdrBoost, 0.95f);
+            Color hdrCore = new Color(coreColor.r * hdrBoost, coreColor.g * hdrBoost, coreColor.b * hdrBoost, 0.98f);
+            main.startColor = new ParticleSystem.MinMaxGradient(hdrFlame, hdrCore);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(1.4f * speedScale, 3.8f * speedScale);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.24f * sizeScale, 0.54f * sizeScale);
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            ps.Emit(scaledCount);
+            StartCoroutine(ReleasePoolParticleAfter(_turbulentFlamePool, ps, 0.72f));
+        }
+
+        public void PlayTurbulentRibbonSwirl(Vector3 pos, Color mainColor, Color accentColor, int count = 10, float radius = 0.75f, float speedScale = 1f, float hdrBoost = 2.15f)
+        {
+            if (_turbulentRibbonPool == null) return;
+            int scaledCount = ReducedVfx ? Mathf.Max(3, Mathf.RoundToInt(count * 0.5f)) : count;
+            var ps = _turbulentRibbonPool.Get();
+            ps.transform.position = pos;
+            var shape = ps.shape;
+            shape.radius = Mathf.Max(0.20f, radius);
+
+            var main = ps.main;
+            Color hdrA = new Color(mainColor.r * hdrBoost, mainColor.g * hdrBoost, mainColor.b * hdrBoost, 1f);
+            Color hdrB = new Color(accentColor.r * hdrBoost, accentColor.g * hdrBoost, accentColor.b * hdrBoost, 1f);
+            main.startColor = new ParticleSystem.MinMaxGradient(hdrA, hdrB);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(2.6f * speedScale, 6.2f * speedScale);
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            ps.Emit(scaledCount);
+            StartCoroutine(ReleasePoolParticleAfter(_turbulentRibbonPool, ps, 0.78f));
+        }
+
+        /// <summary>
+        /// True 3D Volumetric Voronoi Fireball Dome explosion (white-hot flash -> magma fissures + dark billowing toon smoke + turbulent embers, ZERO magic circle!).
+        /// </summary>
+        public void PlayFireballExplosion(Vector3 pos, float radius, Color fireColor, Color coreColor, bool isNova = false)
+        {
+            if (_vfxMeshPool == null) return;
+            float r = Mathf.Max(1.1f, radius);
+            float domeDur = isNova ? 0.44f : 0.34f;
+
+            // Main 3D Voronoi Fireball Dome (Mode 10: white-hot core -> fiery cracks + dark billowing smoke lobes)
+            var dome = _vfxMeshPool.Get();
+            dome.Play(ProceduralVfxMeshes.GetFireballDomeMesh(), _fireballDomeMat,
+                new Vector3(pos.x, 0.02f, pos.z),
+                Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f),
+                new Vector3(r * 0.28f, r * 0.24f, r * 0.28f),
+                new Vector3(r * 1.08f, r * (isNova ? 1.04f : 0.92f), r * 1.08f),
+                isNova ? 110f : 75f, domeDur, ReleaseVfxMesh, fireColor, coreColor, isNova);
+
+            // Rapid inner white-gold ignition flash dome
+            var innerFlash = _vfxMeshPool.Get();
+            innerFlash.Play(ProceduralVfxMeshes.GetFireballDomeMesh(), _crownFxMat,
+                new Vector3(pos.x, 0.02f, pos.z),
+                Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f),
+                new Vector3(r * 0.18f, r * 0.18f, r * 0.18f),
+                new Vector3(r * 0.78f, r * 0.72f, r * 0.78f),
+                -140f, 0.18f, ReleaseVfxMesh, coreColor, Palette.VfxCoreWhite, isNova);
+
+            PlayImpactCrown(pos, r * 0.45f, r * 1.65f, Mathf.Clamp(r * 0.52f, 1.0f, 2.4f), fireColor, coreColor, 0.25f, isNova);
+            PlayShockwaveRing(pos, r * 0.45f, r * 2.15f, fireColor, Palette.VfxCoreWhite, 0.26f, isNova);
+            PlayDistortionWave(pos, r * 0.50f, r * 2.30f, 0.26f, fireColor);
+
+            PlayTurbulentFirePlume(pos + Vector3.up * 0.16f, fireColor, coreColor, isNova ? 18 : 11, r * 0.48f, isNova ? 1.35f : 1.05f, isNova ? 1.30f : 1.05f, 2.25f);
+            PlayDirectionalSparks(pos + Vector3.up * 0.45f, Vector3.zero, coreColor, isNova ? 18 : 12, isNova ? 1.35f : 1.15f, 1.05f, 2.30f);
+            PlayImpactSmoke(pos, fireColor, isNova ? 10 : 6, r * 0.52f, Mathf.Clamp(r * 0.42f, 0.95f, 1.75f));
+            if (isNova)
+            {
+                PlayTurbulentRibbonSwirl(pos + Vector3.up * 0.45f, Palette.AccentEvoGold, fireColor, 14, r * 0.55f, 1.35f, 2.35f);
+            }
+            PlayLightFlash(pos, fireColor, isNova ? 6.8f : 5.2f, r * 2.6f, 0.22f, isNova);
+            PlayGroundScorch(pos, r * 0.88f, fireColor, 1.25f);
+        }
+
+        /// <summary>
+        /// Wine bottle shatter: splashing burgundy droplets, glass shards, and instant purple/crimson flame ignition (no magic circle!).
+        /// </summary>
+        public void PlayWineBottleShatter(Vector3 pos, float zoneRadius, bool hellfire)
+        {
+            Color liquidCol = hellfire ? Palette.AccentHellfire : Palette.AccentWine;
+            Color flameCol = hellfire ? Palette.VfxCoreWhite : Palette.AccentDanger;
+            PlayImpactCrown(pos, 0.55f, zoneRadius * 1.45f, hellfire ? 1.35f : 1.05f, liquidCol, flameCol, 0.24f);
+            PlayBurst(pos + Vector3.up * 0.25f, liquidCol, hellfire ? 14 : 10, 1.15f, 1.05f, 1.95f);
+            PlayDirectionalSparks(pos + Vector3.up * 0.30f, Vector3.up, Palette.VfxCoreWhite, 8, 0.85f, 0.85f, 2.1f);
+            PlayTurbulentFirePlume(pos + Vector3.up * 0.08f, liquidCol, flameCol, hellfire ? 12 : 8, zoneRadius * 0.55f, 1.0f, 1.05f, 2.15f);
+            PlayLightFlash(pos, liquidCol, 4.4f, zoneRadius * 2.2f, 0.18f);
+        }
+
+        /// <summary>
+        /// Poison-berry briar trap detonation: flying thorn needles, toxic purple-emerald spore cloud, and poison splash (no magic circle!).
+        /// </summary>
+        public void PlayBerryTrapDetonation(Vector3 pos, float blastRadius, bool evolved)
+        {
+            Color berryCol = evolved ? Palette.AccentWine : Palette.RedHoodPrimary;
+            Color toxinCol = Palette.AccentHeal;
+            PlayImpactCrown(pos, 0.65f, blastRadius * 1.50f, 1.30f, berryCol, toxinCol, 0.24f);
+            PlayShockwaveRing(pos, 0.60f, blastRadius * 1.95f, toxinCol, berryCol, 0.24f);
+            PlayDistortionWave(pos, 0.65f, blastRadius * 2.05f, 0.22f, berryCol);
+            PlayBurst(pos + Vector3.up * 0.30f, berryCol, 12, 1.15f, 1.05f, 1.90f);
+            PlayTurbulentFirePlume(pos + Vector3.up * 0.12f, Palette.AccentWine, toxinCol, evolved ? 12 : 8, blastRadius * 0.48f, 0.90f, 1.05f, 1.95f);
+            PlayDirectionalSparks(pos + Vector3.up * 0.35f, Vector3.zero, berryCol, 12, 1.10f, 0.95f, 2.0f);
+            PlayImpactSmoke(pos, Palette.AccentWine, 8, blastRadius * 0.48f, 1.20f);
+            if (evolved)
+            {
+                PlayTurbulentRibbonSwirl(pos + Vector3.up * 0.35f, toxinCol, Palette.AccentWine, 10, blastRadius * 0.55f, 1.05f, 2.15f);
+            }
+            PlayLightFlash(pos, berryCol, 4.5f, blastRadius * 2.2f, 0.18f);
+            PlayGroundScorch(pos, blastRadius * 0.78f, Palette.AccentWine, 1.15f);
+        }
+
+        /// <summary>
+        /// Matchgirl's Crimson Flame Pillar (roaring vertical fire-tornado column) & Evolved Divine Crimson Thunder (sky-to-earth thunderfire column, ZERO magic circle!).
+        /// </summary>
+        public void PlayFlamePillarStrike(Vector3 pos, float blastRadius, bool isDivineThunder)
+        {
+            if (_vfxMeshPool == null) return;
+            float r = Mathf.Max(1.4f, blastRadius);
+            Color outerCol = isDivineThunder ? Palette.AccentDanger : Palette.RedHoodPrimary;
+            Color innerCol = isDivineThunder ? Palette.AccentEvoGold : Palette.AccentAura;
+            float height = isDivineThunder ? 7.4f : 5.8f;
+
+            // Outer roaring helical flame/thunder sheath
+            var outerColFx = _vfxMeshPool.Get();
+            outerColFx.Play(ProceduralVfxMeshes.GetFlamePillarMesh(), _flameColumnMat,
+                pos, Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f),
+                new Vector3(r * 0.42f, height * 0.65f, r * 0.42f),
+                new Vector3(r * 0.98f, height, r * 0.98f),
+                680f, isDivineThunder ? 0.40f : 0.36f, ReleaseVfxMesh, outerCol, innerCol, isDivineThunder);
+
+            // Inner white-hot plasma/fire core column
+            var innerColFx = _vfxMeshPool.Get();
+            innerColFx.Play(ProceduralVfxMeshes.GetFlamePillarMesh(), _flameColumnMat,
+                pos, Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f),
+                new Vector3(r * 0.20f, height * 0.80f, r * 0.20f),
+                new Vector3(r * 0.48f, height * 1.12f, r * 0.48f),
+                -840f, isDivineThunder ? 0.36f : 0.32f, ReleaseVfxMesh, innerCol, Palette.VfxCoreWhite, isDivineThunder);
+
+            PlayImpactCrown(pos, r * 0.50f, r * 1.75f, isDivineThunder ? 2.2f : 1.75f, outerCol, Palette.VfxCoreWhite, 0.28f, isDivineThunder);
+            PlayShockwaveRing(pos, r * 0.45f, r * 2.05f, innerCol, Palette.VfxCoreWhite, 0.26f, isDivineThunder);
+            PlayDistortionWave(pos, r * 0.50f, r * 2.15f, 0.26f, innerCol);
+
+            // Tall upward turbulent fire & ember plume
+            PlayTurbulentFirePlume(pos + Vector3.up * 0.20f, outerCol, innerCol, isDivineThunder ? 18 : 14, r * 0.42f, 1.55f, 1.20f, 2.35f);
+            PlayDirectionalSparks(pos + Vector3.up * 0.55f, Vector3.up, innerCol, isDivineThunder ? 18 : 12, 1.25f, 1.05f, 2.35f);
+            PlayImpactSmoke(pos, outerCol, 6, r * 0.48f, 1.15f);
+
+            if (isDivineThunder)
+            {
+                // Divine sky-to-earth jagged lightning bolts + turbulent electric ribbons ONLY for Evolved 天罰・赫雷神!
+                PlayChainLightningArc(pos + new Vector3(0f, 9.2f, 0f), pos + Vector3.up * 0.12f, Palette.AccentEvoGold, true);
+                PlayChainLightningArc(pos + new Vector3(0.55f, 8.6f, -0.35f), pos + new Vector3(-0.25f, 0.15f, 0.2f), Palette.AccentDanger, true);
+                PlayTurbulentRibbonSwirl(pos + Vector3.up * 0.85f, Palette.AccentEvoGold, Palette.AccentDanger, 14, r * 0.50f, 1.45f, 2.45f);
+            }
+
+            PlayLightFlash(pos, innerCol, isDivineThunder ? 6.8f : 5.4f, r * 2.5f, 0.22f, isDivineThunder);
+            PlayGroundScorch(pos, r * 0.85f, outerCol, 1.25f);
+        }
+
+        /// <summary>
+        /// Stage 2 Glacial Frost Nova telegraph: freezing frost-ring & creeping snow mist (no arcane rune circle!).
+        /// </summary>
+        public void PlayFrostNovaTelegraph(Vector3 pos, float diameter, float duration)
+        {
+            if (_vfxMeshPool == null) return;
+            var outerRing = _vfxMeshPool.Get();
+            outerRing.Play(ProceduralVfxMeshes.GetHollowRing(), _landingFxMat,
+                new Vector3(pos.x, 0.055f, pos.z), Quaternion.identity,
+                new Vector3(diameter * 0.50f, 1f, diameter * 0.50f),
+                new Vector3(diameter * 0.48f, 1f, diameter * 0.48f),
+                36f, duration, ReleaseVfxMesh, Palette.FrostCrystal, Palette.VfxCoreWhite, true);
+
+            var innerPulse = _vfxMeshPool.Get();
+            innerPulse.Play(ProceduralVfxMeshes.GetHollowRing(), _ringFxMat,
+                new Vector3(pos.x, 0.06f, pos.z), Quaternion.identity,
+                new Vector3(0.6f, 1f, 0.6f),
+                new Vector3(diameter * 0.50f, 1f, diameter * 0.50f),
+                -70f, duration, ReleaseVfxMesh, Palette.FrostCrystal, Palette.VfxCoreWhite, true);
+
+            PlayImpactSmoke(pos, Palette.FrostCrystal, 7, diameter * 0.32f, 1.35f);
+        }
+
+        /// <summary>
+        /// Stage 2 Glacial Frost Nova eruption: 3D jagged ice crystal spikes bursting out of the snow + blizzard shards!
+        /// </summary>
+        public void PlayFrostNovaEruption(Vector3 pos, float radius)
+        {
+            if (_vfxMeshPool != null)
+            {
+                var spikesA = _vfxMeshPool.Get();
+                spikesA.Play(ProceduralVfxMeshes.GetCrystalSpikeClusterMesh(), _crystalSpikeMat,
+                    new Vector3(pos.x, 0.01f, pos.z),
+                    Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f),
+                    new Vector3(radius * 0.35f, 0.25f, radius * 0.35f),
+                    new Vector3(radius * 0.78f, 2.35f, radius * 0.78f),
+                    0f, 0.58f, ReleaseVfxMesh, Palette.FrostCrystal, Palette.VfxCoreWhite, true);
+
+                var spikesB = _vfxMeshPool.Get();
+                spikesB.Play(ProceduralVfxMeshes.GetCrystalSpikeClusterMesh(), _crystalSpikeMat,
+                    new Vector3(pos.x, 0.01f, pos.z),
+                    Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f),
+                    new Vector3(radius * 0.55f, 0.18f, radius * 0.55f),
+                    new Vector3(radius * 1.05f, 1.65f, radius * 1.05f),
+                    0f, 0.50f, ReleaseVfxMesh, Palette.AccentMikiri, Palette.VfxCoreWhite, true);
+            }
+
+            PlayShockwaveRing(pos, 0.9f, radius * 2.15f, Palette.FrostCrystal, Palette.VfxCoreWhite, 0.34f, true);
+            PlayImpactCrown(pos, 1.1f, radius * 1.65f, 2.1f, Palette.FrostCrystal, Palette.VfxCoreWhite, 0.36f, true);
+            PlayDirectionalSparks(pos + Vector3.up * 0.55f, Vector3.zero, Palette.FrostCrystal, 18, 1.25f, 1.1f, 2.3f);
+            PlayTurbulentRibbonSwirl(pos + Vector3.up * 0.5f, Palette.FrostCrystal, Palette.VfxCoreWhite, 12, radius * 0.45f, 1.2f, 2.2f);
+            PlayImpactSmoke(pos, Palette.FrostCrystal, 8, radius * 0.5f, 1.35f);
+            PlayLightFlash(pos, Palette.FrostCrystal, 6.2f, radius * 2.4f, 0.24f, true);
         }
 
         public void PlayBurst(Vector3 pos, Color color, int count = 10, float speedScale = 1f, float sizeScale = 1f, float hdrBoost = 1.65f)
@@ -1188,20 +1613,20 @@ namespace RedHoodSurvivor
 
         public void PlayExecutionFeedback(Vector3 pos)
         {
-            PlayMagicCircle(pos, 0.9f, 4.4f, Palette.AccentDanger, Palette.AccentEvoGold, 0.36f, 180f, true);
-            PlayImpactCrown(pos, 0.8f, 3.6f, 1.45f, Palette.RedHoodPrimary, Palette.VfxCoreWhite, 0.25f, true);
+            PlayImpactCrown(pos, 0.8f, 3.8f, 1.55f, Palette.RedHoodPrimary, Palette.VfxCoreWhite, 0.25f, true);
+            PlayShockwaveRing(pos, 0.7f, 4.4f, Palette.AccentDanger, Palette.AccentEvoGold, 0.24f, true);
             PlayDistortionWave(pos, 0.8f, 5.2f, 0.24f, Palette.AccentDanger);
-            PlayDirectionalSparks(pos + Vector3.up * 0.6f, Vector3.zero, Palette.AccentDanger, 14, 1.25f, 1.1f, 2.3f);
-            PlayStarGlitter(pos + Vector3.up * 0.7f, Palette.AccentEvoGold, 8, 1.1f, 1.05f, 2.2f);
+            PlayDirectionalSparks(pos + Vector3.up * 0.6f, Vector3.zero, Palette.AccentDanger, 16, 1.30f, 1.15f, 2.35f);
+            PlayTurbulentRibbonSwirl(pos + Vector3.up * 0.65f, Palette.AccentDanger, Palette.AccentEvoGold, 8, 0.85f, 1.2f, 2.25f);
             PlayLightFlash(pos, Palette.AccentDanger, 5.6f, 8.5f, 0.18f);
             if (_vfxMeshPool != null)
             {
                 var s1 = _vfxMeshPool.Get();
                 s1.Play(ProceduralVfxMeshes.GetCrescentArc(), _slashFxMat, pos + Vector3.up * 0.68f,
-                    Quaternion.Euler(0f, 35f, 24f), Vector3.one * 0.85f, Vector3.one * 2.45f, 0f, 0.22f, ReleaseVfxMesh, Palette.RedHoodPrimary, Palette.VfxCoreWhite, true);
+                    Quaternion.Euler(0f, 35f, 34f), Vector3.one * 0.85f, Vector3.one * 2.55f, 0f, 0.22f, ReleaseVfxMesh, Palette.RedHoodPrimary, Palette.VfxCoreWhite, true);
                 var s2 = _vfxMeshPool.Get();
                 s2.Play(ProceduralVfxMeshes.GetCrescentArc(), _slashFxMat, pos + Vector3.up * 0.68f,
-                    Quaternion.Euler(0f, 125f, -24f), Vector3.one * 0.85f, Vector3.one * 2.45f, 0f, 0.22f, ReleaseVfxMesh, Palette.AccentEvoGold, Palette.VfxCoreWhite, true);
+                    Quaternion.Euler(0f, 125f, -34f), Vector3.one * 0.85f, Vector3.one * 2.55f, 0f, 0.22f, ReleaseVfxMesh, Palette.AccentEvoGold, Palette.VfxCoreWhite, true);
             }
             SpawnFloatingText(pos + Vector3.up * 1.45f, L10n.Get("vfx.execute", "処刑！"), Palette.AccentDanger, 1.25f);
             if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayBladeSlash(pos);
@@ -1226,12 +1651,9 @@ namespace RedHoodSurvivor
                 PlayShockwaveRing(pos, 0.45f, endD, isGolden ? Palette.AccentEvoGold : Palette.VfxCoreWhite, Palette.VfxCoreWhite, isBoss ? 0.38f : 0.18f, isBoss || isGolden);
                 if (isBoss)
                 {
-                    PlayMagicCircle(pos, 1.5f, 9.2f, Palette.AccentEvoGold, Palette.VfxCoreWhite, 0.52f, 160f, true);
-                    PlayImpactCrown(pos, 1.2f, 6.8f, 2.4f, Palette.AccentEvoGold, Palette.VfxCoreWhite, 0.42f, true);
-                    PlayDistortionWave(pos, 1.2f, 11.0f, 0.36f, Palette.AccentEvoGold);
+                    PlayFireballExplosion(pos, 4.6f, Palette.RedHoodPrimary, Palette.AccentEvoGold, true);
                     PlayVortexBurst(pos, 4.8f, Palette.AccentEvoGold, Palette.VfxCoreWhite, 0.48f);
                     PlayLightFlash(pos, Palette.AccentEvoGold, 7.8f, 14f, 0.38f, true);
-                    PlayGroundScorch(pos, 3.8f, Palette.AccentEvoGold, 1.8f);
                     TriggerImpactPostFx(0.46f, 0.48f, -4.0f, 0.30f);
                     FireImpulse(0.62f);
                 }
@@ -1253,11 +1675,20 @@ namespace RedHoodSurvivor
                 PlayAfterimage(pos + backDir * (i * 0.58f), rot, Palette.AccentMikiri, Palette.VfxCoreWhite, 0.28f + i * 0.06f);
             }
 
-            PlayMagicCircle(pos, 1.6f, 10.4f, Palette.AccentMikiri, Palette.VfxCoreWhite, 0.44f, 190f, true);
+            if (_vfxMeshPool != null)
+            {
+                var c1 = _vfxMeshPool.Get();
+                c1.Play(ProceduralVfxMeshes.GetCrescentArc(), _slashFxMat, pos + Vector3.up * 0.72f,
+                    rot * Quaternion.Euler(0f, 0f, 16f), Vector3.one * 1.4f, Vector3.one * 4.4f, 380f, 0.24f, ReleaseVfxMesh, Palette.AccentMikiri, Palette.VfxCoreWhite, true);
+                var c2 = _vfxMeshPool.Get();
+                c2.Play(ProceduralVfxMeshes.GetCrescentArc(), _slashFxMat, pos + Vector3.up * 0.78f,
+                    rot * Quaternion.Euler(0f, 180f, -16f), Vector3.one * 1.4f, Vector3.one * 4.4f, -380f, 0.24f, ReleaseVfxMesh, Palette.AccentMikiri, Palette.VfxCoreWhite, true);
+            }
+
+            PlayTurbulentRibbonSwirl(pos + Vector3.up * 0.65f, Palette.AccentMikiri, Palette.VfxCoreWhite, 16, 1.4f, 1.35f, 2.45f);
             PlayImpactCrown(pos, 1.2f, 7.2f, 1.85f, Palette.AccentMikiri, Palette.VfxCoreWhite, 0.30f, true);
             PlayDistortionWave(pos, 1.4f, 12.2f, 0.32f, Palette.AccentMikiri);
             PlayDirectionalSparks(pos + Vector3.up * 0.65f, Vector3.zero, Palette.AccentMikiri, 20, 1.35f, 1.15f, 2.4f);
-            PlayStarGlitter(pos + Vector3.up * 0.75f, Palette.AccentMikiri, 14, 1.8f, 1.15f, 2.3f);
             PlayShockwaveRing(pos, 1.4f, 11.8f, Palette.AccentMikiri, Palette.VfxCoreWhite, 0.35f, true);
             PlayLightFlash(pos, Palette.AccentMikiri, 7.2f, 12.0f, 0.26f, true);
             PlayGroundScorch(pos, 2.8f, Palette.AccentMikiri, 1.1f);
@@ -1270,8 +1701,18 @@ namespace RedHoodSurvivor
 
         public void PlayLevelUpConfetti(Vector3 pos)
         {
-            PlayMagicCircle(pos, 1.2f, 6.4f, Palette.AccentEvoGold, Palette.VfxCoreWhite, 0.55f, 150f, true);
-            PlayImpactCrown(pos, 0.9f, 4.4f, 1.6f, Palette.AccentXP, Palette.VfxCoreWhite, 0.36f, true);
+            if (_vfxMeshPool != null)
+            {
+                var beam = _vfxMeshPool.Get();
+                beam.Play(ProceduralVfxMeshes.GetFlamePillarMesh(), _flameColumnMat,
+                    pos, Quaternion.identity,
+                    new Vector3(0.75f, 2.8f, 0.75f),
+                    new Vector3(1.85f, 5.2f, 1.85f),
+                    420f, 0.45f, ReleaseVfxMesh, Palette.AccentEvoGold, Palette.VfxCoreWhite, true);
+            }
+            PlayImpactCrown(pos, 0.9f, 4.6f, 1.7f, Palette.AccentXP, Palette.VfxCoreWhite, 0.36f, true);
+            PlayShockwaveRing(pos, 0.9f, 5.8f, Palette.AccentEvoGold, Palette.VfxCoreWhite, 0.36f, true);
+            PlayTurbulentRibbonSwirl(pos + Vector3.up * 0.75f, Palette.AccentEvoGold, Palette.AccentMikiri, 14, 1.25f, 1.25f, 2.25f);
             PlayStarGlitter(pos + Vector3.up * 0.9f, Palette.AccentXP, 18, 1.6f, 1.25f, 2.2f);
             PlayStarGlitter(pos + Vector3.up * 1.1f, Palette.AccentMikiri, 12, 1.5f, 1.15f, 2.1f);
             PlayDirectionalSparks(pos + Vector3.up * 0.8f, Vector3.up, Palette.AccentEvoGold, 16, 1.1f, 1.1f, 2.1f);

@@ -144,6 +144,7 @@ Shader "RedHood/StorybookVfx"
                 half shapeAlpha = 1.0h;
                 half coreMask = 0.0h;
                 half hdrScale = _HdrBoost;
+                half3 edgeHdr = (mode == 7) ? (_BaseColor.rgb * 0.35h) : (_BaseColor.rgb * 1.38h);
 
                 if (mode == 0)
                 {
@@ -285,6 +286,134 @@ Shader "RedHood/StorybookVfx"
                     coreMask = pow(saturate(baseHot * 0.75 + smoothstep(0.62, 0.92, raw) * 0.55), 1.7);
                     hdrScale = min(hdrScale, 2.15h);
                 }
+                else if (mode == 10)
+                {
+                    // 3D Volumetric Voronoi Fireball Explosion Dome (pole-free stereographic 3D projection: white-gold core -> fiery orange/crimson magma fissures + dark billowing toon smoke!)
+                    half3 nWS = NormalizeNormalPerPixel(IN.normalWS);
+                    nWS = IS_FRONT_VFACE(frontFace, nWS, -nWS);
+                    half3 vWS = SafeNormalize(GetWorldSpaceViewDir(IN.positionWS));
+                    float ndotv = saturate(dot(nWS, vWS));
+
+                    // Singularity-free stereographic hemisphere projection (zero pole pinch, zero UV seam!)
+                    float2 sphereP = nWS.xz / (0.62 + saturate(nWS.y) * 0.68);
+                    float2 drift = float2(t * 0.08, -t * 0.22);
+                    float vor1 = vfxVoronoi(sphereP * 2.65 + drift);
+                    float vor2 = vfxVoronoi(sphereP * 4.80 - drift * 1.3 + float2(2.1, 1.4));
+                    float fbm = vfxFbm(sphereP * 3.60 + drift * 1.6);
+
+                    float billowLobe = (1.0 - saturate(vor1)) * 0.66 + fbm * 0.46;
+                    float magmaCrack = smoothstep(0.32, 0.64, vor1 * 0.68 + vor2 * 0.42) * saturate(1.05 - prog * 0.72);
+                    float flashPhase = saturate(1.0 - prog * 3.6);
+                    float groundBlend = smoothstep(0.0, 0.11, uv.y);
+                    float rimSoft = smoothstep(0.02, 0.22, ndotv);
+
+                    float erode = prog * 0.82;
+                    shapeAlpha = smoothstep(0.14 + erode, 0.34 + erode, billowLobe + flashPhase * 0.55) * groundBlend * rimSoft;
+
+                    // 3-stop fiery palette (Charcoal Smoke -> Rich Fiery Orange/Crimson -> White-Gold Core, avoiding pastel pink!)
+                    half3 fieryMid = lerp(_BaseColor.rgb * 1.95h, half3(1.0h, 0.52h, 0.10h) * 2.10h, 0.48h);
+                    half3 darkSmoke = lerp(_BaseColor.rgb * 0.15h, half3(0.11h, 0.08h, 0.10h), 0.72h);
+                    float smokeCool = saturate((prog - 0.08) * 1.85) * (1.0 - magmaCrack * 0.88);
+                    edgeHdr = lerp(fieryMid, darkSmoke, (half)smokeCool);
+                    coreMask = saturate(flashPhase * 0.88 + pow(magmaCrack, 1.25) * 1.15 + pow(ndotv, 1.8) * saturate(1.0 - prog * 1.8) * 0.45);
+                    hdrScale = lerp(_HdrBoost * 1.12h, 1.35h, (half)prog);
+                }
+                else if (mode == 11)
+                {
+                    // Organic Bubbling Wine & Blazing Hellfire Puddle (spilled liquid silhouette + swirling fire currents + round boiling bubbles)
+                    float r = uv.y;
+                    float theta = uv.x * 6.2831853;
+                    float2 p = float2(cos(theta), sin(theta)) * r;
+
+                    float warp = vfxFbm(p * 3.0 + float2(t * 0.10, -t * 0.14)) * 0.26 + vfxNoise(p * 6.4 - t * 0.22) * 0.10;
+                    float organicR = r + warp - 0.16;
+                    float puddle = smoothstep(0.98, 0.72, organicR);
+                    float puddleRim = smoothstep(0.58, 0.80, organicR) * puddle;
+
+                    // Swirling FBM fire tongues + small round boiling droplets (vorB < 0.16 at cell centers, no polygonal cell borders!)
+                    float swirlA = vfxFbm(p * 3.8 + float2(sin(t * 0.3) * 0.4, -t * 0.75));
+                    float swirlB = vfxFbm(p * 6.5 + float2(-t * 0.25, -t * 1.05));
+                    float flameCurrents = smoothstep(0.42, 0.80, swirlA * 0.62 + swirlB * 0.48 + puddleRim * 0.28) * puddle;
+
+                    float vorB = vfxVoronoi(p * 5.8 + float2(sin(t * 0.4) * 0.3, -t * 0.35));
+                    float roundBubbles = smoothstep(0.15, 0.04, vorB) * puddle * smoothstep(0.85, 0.25, organicR);
+
+                    edgeHdr = lerp(_BaseColor.rgb * 0.42h, _BaseColor.rgb * 1.65h, (half)saturate(flameCurrents + puddleRim * 0.55));
+                    shapeAlpha = puddle * saturate(0.52 + flameCurrents * 0.44 + roundBubbles * 0.45);
+                    coreMask = pow(saturate(flameCurrents * 0.80 + roundBubbles * 0.95 + puddleRim * 0.45), 1.65);
+                    hdrScale = min(hdrScale, 2.15h);
+                }
+                else if (mode == 12)
+                {
+                    // Creeping Thorny Bramble Vines & Toxic Spore Patch (organic briar tendrils, zero geometric circles)
+                    float r = uv.y;
+                    float theta = uv.x * 6.2831853;
+                    float2 p = float2(cos(theta), sin(theta)) * r;
+
+                    float patchWarp = vfxFbm(p * 4.0) * 0.28;
+                    float patchMask = smoothstep(0.98, 0.66, r + patchWarp - 0.14);
+
+                    float curlA = theta + r * 3.2 + (vfxFbm(p * 3.6) - 0.5) * 2.1;
+                    float curlB = theta - r * 2.6 + (vfxNoise(p * 5.0) - 0.5) * 1.8;
+                    float vineA = smoothstep(0.76, 0.96, abs(sin(curlA * 4.0)));
+                    float vineB = smoothstep(0.80, 0.97, abs(sin(curlB * 3.0)));
+                    float vines = saturate(vineA + vineB * 0.85) * patchMask;
+
+                    float sporeCell = 1.0 - saturate(vfxVoronoi(p * 5.6 + float2(0.0, -t * 0.16)));
+                    float spores = smoothstep(0.60, 0.88, sporeCell) * patchMask;
+
+                    edgeHdr = lerp(_BaseColor.rgb * 0.44h, _BaseColor.rgb * 1.42h, (half)saturate(vines * 0.85 + spores * 0.65));
+                    shapeAlpha = patchMask * saturate(0.24 + vines * 0.70 + spores * 0.55);
+                    coreMask = pow(saturate(spores * 0.92 + vines * 0.36), 1.55);
+                    hdrScale = min(hdrScale, 1.95h);
+                }
+                else if (mode == 13)
+                {
+                    // Surging Martial-Arts Battle-Ki Shock-Aura (crisp outward ki ripples + sharp flame perimeter, clean translucent interior)
+                    float r = uv.y;
+                    float theta = uv.x * 6.2831853;
+                    float2 p = float2(cos(theta), sin(theta)) * r;
+
+                    float innerClear = smoothstep(0.32, 0.50, r);
+                    float wavePhase = frac(r * 2.4 - t * 0.55 + vfxFbm(p * 3.2) * 0.22);
+                    float kiRipple = smoothstep(0.72, 0.92, wavePhase) * smoothstep(1.0, 0.93, wavePhase) * smoothstep(0.92, 0.52, r);
+
+                    float2 rimDir = float2(cos(theta), sin(theta));
+                    float flameWarp = vfxFbm(rimDir * 4.8 + float2(0.0, -t * 0.95));
+                    float tipR = 0.86 + 0.13 * flameWarp;
+                    float outerRim = smoothstep(tipR - 0.13, tipR - 0.03, r) * smoothstep(tipR + 0.02, tipR - 0.05, r);
+                    float radialStreaks = pow(abs(sin(theta * 18.0 + flameWarp * 4.5)), 5.0) * smoothstep(0.60, 0.88, r) * smoothstep(0.98, 0.86, r) * 0.45;
+
+                    float raw = innerClear * saturate(kiRipple * 0.65 + outerRim * 0.98 + radialStreaks);
+                    float erode = prog * 0.42;
+                    shapeAlpha = smoothstep(0.08 + erode * 0.5, 0.30 + erode, raw);
+                    coreMask = pow(saturate(outerRim * 0.90 + kiRipple * 0.65 + radialStreaks), 1.55);
+                    hdrScale = min(hdrScale, 2.10h);
+                }
+                else if (mode == 14)
+                {
+                    // Clean Dashed Throw Target Reticle (for lobbed Apple Bombs & Wine Bottles — no magic runes!)
+                    float dash = smoothstep(0.18, 0.28, frac(uv.x * 8.0 + t * 0.12)) * smoothstep(0.88, 0.78, frac(uv.x * 8.0 + t * 0.12));
+                    float outerBand = smoothstep(0.60, 0.76, uv.y) * smoothstep(0.98, 0.84, uv.y) * dash;
+                    float innerBand = smoothstep(0.08, 0.20, uv.y) * smoothstep(0.34, 0.22, uv.y) * 0.65;
+                    shapeAlpha = saturate(outerBand + innerBand) * (1.0 - prog * 0.30);
+                    coreMask = saturate(outerBand * 0.82);
+                    hdrScale = min(hdrScale, 1.95h);
+                }
+                else if (mode == 15)
+                {
+                    // 3D Faceted Ice Crystal Shards & Prismatic Pillars
+                    half3 nWS = NormalizeNormalPerPixel(IN.normalWS);
+                    nWS = IS_FRONT_VFACE(frontFace, nWS, -nWS);
+                    half3 vWS = SafeNormalize(GetWorldSpaceViewDir(IN.positionWS));
+                    half rim = pow(1.0h - saturate(dot(vWS, nWS)), 1.35h);
+                    float facet = 1.0 - saturate(vfxVoronoi(float2(uv.x * 4.0, uv.y * 5.0)));
+                    float tipGlow = smoothstep(0.18, 0.94, uv.y);
+                    float erode = saturate((prog - 0.52) * 2.1);
+                    shapeAlpha = saturate((0.56 + rim * 0.52 + facet * 0.34) * (1.0 - erode));
+                    coreMask = saturate(rim * 0.76 + tipGlow * 0.56 + facet * 0.30);
+                    hdrScale = min(hdrScale, 2.35h);
+                }
                 else
                 {
                     // Mode 5: Wolf Telegraph Lane — crisp, high-readability warning chevrons (Alpha-blended)
@@ -297,7 +426,6 @@ Shader "RedHood/StorybookVfx"
                     hdrScale = 1.25h;
                 }
 
-                half3 edgeHdr = (mode == 7) ? (_BaseColor.rgb * 0.35h) : (_BaseColor.rgb * 1.38h);
                 half3 coreHdr = _CoreColor.rgb * hdrScale;
                 half3 col = lerp(edgeHdr, coreHdr, coreMask);
 

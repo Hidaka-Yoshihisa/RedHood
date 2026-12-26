@@ -283,12 +283,7 @@ namespace RedHoodSurvivor
                         _onSpawnZone?.Invoke(_targetPos, _zoneRadius, _zoneTickDmg, _zoneDuration, _evolved);
                         if (FeelAndVfxManager.Instance != null)
                         {
-                            Color c = _evolved ? Palette.AccentHellfire : Palette.AccentWine;
-                            FeelAndVfxManager.Instance.PlayMagicCircle(_targetPos, 0.8f, _zoneRadius * 2.0f, c, Palette.VfxCoreWhite, 0.38f, 150f);
-                            FeelAndVfxManager.Instance.PlayImpactCrown(_targetPos, 0.6f, _zoneRadius * 1.45f, 1.25f, c, Palette.VfxCoreWhite, 0.25f);
-                            FeelAndVfxManager.Instance.PlayDirectionalSparks(_targetPos + Vector3.up * 0.35f, Vector3.zero, c, 10, 1.05f, 0.95f);
-                            FeelAndVfxManager.Instance.PlayStarGlitter(_targetPos + Vector3.up * 0.45f, c, 6, _zoneRadius * 0.45f, 0.95f);
-                            FeelAndVfxManager.Instance.PlayLightFlash(_targetPos, c, 4.2f, _zoneRadius * 2.2f, 0.16f);
+                            FeelAndVfxManager.Instance.PlayWineBottleShatter(_targetPos, _zoneRadius, _evolved);
                         }
                     }
                     else
@@ -467,13 +462,7 @@ namespace RedHoodSurvivor
         {
             if (FeelAndVfxManager.Instance != null)
             {
-                FeelAndVfxManager.Instance.PlayMagicCircle(center, 0.7f, 5.0f, Palette.AccentEvoGold, Palette.VfxCoreWhite, 0.30f, 175f);
-                FeelAndVfxManager.Instance.PlayImpactCrown(center, 0.6f, 3.8f, 1.3f, Palette.AccentEvoGold, Palette.VfxCoreWhite, 0.22f);
-                FeelAndVfxManager.Instance.PlayDistortionWave(center, 0.6f, 5.4f, 0.22f, Palette.AccentEvoGold);
-                FeelAndVfxManager.Instance.PlayDirectionalSparks(center + Vector3.up * 0.45f, Vector3.zero, Palette.AccentEvoGold, 11, 1.15f, 1.0f);
-                FeelAndVfxManager.Instance.PlayStarGlitter(center + Vector3.up * 0.55f, Palette.AccentEvoGold, 6, 0.9f, 0.95f);
-                FeelAndVfxManager.Instance.PlayLightFlash(center, Palette.AccentEvoGold, 4.6f, 7.2f, 0.16f);
-                FeelAndVfxManager.Instance.PlayGroundScorch(center, 2.1f, Palette.AccentEvoGold, 0.95f);
+                FeelAndVfxManager.Instance.PlayFireballExplosion(center, 2.7f, Palette.AccentAura, Palette.AccentEvoGold, false);
             }
             if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayExplosion(center);
 

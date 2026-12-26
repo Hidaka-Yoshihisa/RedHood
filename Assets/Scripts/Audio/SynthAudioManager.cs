@@ -17,16 +17,18 @@ namespace RedHoodSurvivor
         [Range(0f, 1f)] public float MusicVol = 0.68f;
         [Range(0f, 1f)] public float SFXVol = 0.82f;
 
-        private const int SfxVoiceCount = 6;
-        private const int MilestoneVoiceCount = 2;
+        private const int SfxVoiceCount = 10;
+        private const int MilestoneVoiceCount = 3;
         private const int SampleRate = 44100;
         private const double BgmBeatsPerSecond = 2.0; // 120 BPM = 2.0 quarter-note beats/sec
 
         private AudioSource _ambientSource;
         private AudioSource _bgmTitleHubSource;
         private AudioSource _bgmNormalSource;
-        private AudioSource _bgmAwakenedSource;
+        private AudioSource _bgmMidBossSource;
         private AudioSource _bgmBossSource;
+        private AudioSource _bgmResultWinSource;
+        private AudioSource _bgmResultLoseSource;
         private AudioSource[] _sfxPool;
         private AudioSource[] _milestonePool;
         private int _sfxCursor;
@@ -34,12 +36,13 @@ namespace RedHoodSurvivor
 
         private AudioClip _pickupClip;
         private AudioClip _pickupSparkleClip;
-        private AudioClip _punchClip;
-        private AudioClip _bladeSlashClip;
-        private AudioClip _whipClip;
-        private AudioClip _critClip;
+        private AudioClip[] _punchClips;
+        private AudioClip[] _heavyClips;
+        private AudioClip[] _slashClips;
+        private AudioClip[] _whipClips;
+        private AudioClip[] _mikiriFlashClips;
+        private AudioClip[] _mikiriBurstClips;
         private AudioClip _lightningClip;
-        private AudioClip _mikiriClip;
         private AudioClip _hitPlayerClip;
         private AudioClip _milestoneClip;
         private AudioClip _awakeningClip;
@@ -53,8 +56,17 @@ namespace RedHoodSurvivor
         private AudioClip _ambientClip;
         private AudioClip _bgmTitleHubClip;
         private AudioClip _bgmNormalClip;
-        private AudioClip _bgmAwakenedClip;
+        private AudioClip _bgmMidBossClip;
         private AudioClip _bgmBossClip;
+        private AudioClip _bgmResultWinClip;
+        private AudioClip _bgmResultLoseClip;
+        private bool _usingExternalBgm;
+
+        private int _lastPunchIdx = -1;
+        private int _lastHeavyIdx = -1;
+        private int _lastSlashIdx = -1;
+        private int _lastWhipIdx = -1;
+        private int _lastMikiriIdx = -1;
 
         // Per-SE minimum intervals to prevent harsh stacking during 300-wolf combat
         private float _lastPickupTime = -10f;
@@ -75,12 +87,14 @@ namespace RedHoodSurvivor
             1.560f, 1.750f, 1.964f, 2.080f
         };
 
-        // Smooth BGM stem crossfade weights (0..1)
+        // Smooth BGM crossfade weights (0..1)
         private float _wAmbient = 1f;
         private float _wTitleHub = 1f;
         private float _wNormal;
-        private float _wAwakened;
+        private float _wMidBoss;
         private float _wBoss;
+        private float _wResultWin;
+        private float _wResultLose;
 
         // Beat-sync & automatic sidechain BGM ducking
         private double _bgmStartDsp;
@@ -91,6 +105,9 @@ namespace RedHoodSurvivor
         public float BeatPulse { get; private set; }
         public float CurrentDuckMultiplier { get; private set; } = 1f;
         public float LastStereoPan { get; private set; }
+        public int LoadedExternalBgmCount { get; private set; }
+        public int LoadedExternalSfxCount { get; private set; }
+        public string ActiveBgmTrackName { get; private set; } = "TitleHub";
 
         public AudioClip PickupClip => _pickupClip;
         public AudioClip MilestoneClip => _milestoneClip;
@@ -112,8 +129,10 @@ namespace RedHoodSurvivor
             _ambientSource = CreateSource("AmbientSource", true);
             _bgmTitleHubSource = CreateSource("BgmTitleHubSource", true);
             _bgmNormalSource = CreateSource("BgmNormalSource", true);
-            _bgmAwakenedSource = CreateSource("BgmAwakenedSource", true);
+            _bgmMidBossSource = CreateSource("BgmMidBossSource", true);
             _bgmBossSource = CreateSource("BgmBossSource", true);
+            _bgmResultWinSource = CreateSource("BgmResultWinSource", true);
+            _bgmResultLoseSource = CreateSource("BgmResultLoseSource", true);
 
             _sfxPool = new AudioSource[SfxVoiceCount];
             for (int i = 0; i < SfxVoiceCount; i++)
@@ -134,15 +153,13 @@ namespace RedHoodSurvivor
 
             _bgmTitleHubSource.clip = _bgmTitleHubClip;
             _bgmNormalSource.clip = _bgmNormalClip;
-            _bgmAwakenedSource.clip = _bgmAwakenedClip;
+            _bgmMidBossSource.clip = _bgmMidBossClip;
             _bgmBossSource.clip = _bgmBossClip;
+            _bgmResultWinSource.clip = _bgmResultWinClip;
+            _bgmResultLoseSource.clip = _bgmResultLoseClip;
 
-            // Start all dynamic BGM stems at exact same DSP time for seamless beat-synced crossfading
             _bgmStartDsp = AudioSettings.dspTime + 0.05;
-            _bgmTitleHubSource.PlayScheduled(_bgmStartDsp);
-            _bgmNormalSource.PlayScheduled(_bgmStartDsp);
-            _bgmAwakenedSource.PlayScheduled(_bgmStartDsp);
-            _bgmBossSource.PlayScheduled(_bgmStartDsp);
+            _bgmTitleHubSource.Play();
 
             GameSettings.EnsureLoaded();
             MusicVol = GameSettings.MusicVolume;
@@ -214,37 +231,76 @@ namespace RedHoodSurvivor
             ApplyVolumes(instant: true);
         }
 
+        static void SyncStreamingChannel(AudioSource src, float weight, float volume, bool pauseInsteadOfStop)
+        {
+            if (src == null || src.clip == null) return;
+            src.volume = volume;
+            if (weight > 0.002f)
+            {
+                if (!src.isPlaying)
+                {
+                    if (pauseInsteadOfStop && src.time > 0.05f) src.UnPause();
+                    else src.Play();
+                }
+            }
+            else if (src.isPlaying)
+            {
+                if (pauseInsteadOfStop) src.Pause();
+                else src.Stop();
+            }
+        }
+
         void ApplyVolumes(bool instant)
         {
             var loop = GameLoop.Instance;
             RunState state = loop != null ? loop.State : RunState.Title;
             bool inTitleOrHub = state == RunState.Title || state == RunState.Hub;
+            bool inWon = state == RunState.Won;
+            bool inLost = state == RunState.Lost;
             bool inRun = state == RunState.Playing || state == RunState.Paused || state == RunState.LevelUp || state == RunState.ChestReward;
             bool paused = state == RunState.Paused || state == RunState.LevelUp || state == RunState.ChestReward;
             bool awakened = inRun && loop != null && loop.IsAwakened;
-            bool bossOrHard = inRun && loop != null && (loop.BossSpawned || loop.ActiveDifficulty == DifficultyMode.CrimsonMoonHard);
+            bool alphaBoss = inRun && loop != null && loop.BossSpawned && loop.BossIsAlpha;
+            bool midBoss = inRun && loop != null && loop.BossSpawned && !loop.BossIsAlpha;
 
-            float targetAmb = inRun ? 0.16f : 0.72f;
-            float targetTitle = inTitleOrHub ? 1.0f : 0f;
-            float targetNorm = inRun ? (awakened ? 0.25f : (bossOrHard ? 0.30f : 1.0f)) : 0f;
-            float targetAwake = awakened ? 1.0f : 0f;
-            float targetBoss = bossOrHard ? (awakened ? 0.45f : 1.0f) : 0f;
+            bool wantBoss = alphaBoss || awakened;
+            bool wantMidBoss = !wantBoss && midBoss;
+            bool wantNormal = inRun && !wantBoss && !wantMidBoss;
 
-            float step = instant ? 1f : Time.unscaledDeltaTime * 2.6f;
+            ActiveBgmTrackName = inTitleOrHub ? "TitleHub"
+                : (inWon ? "ResultWin"
+                : (inLost ? "ResultLose"
+                : (wantBoss ? "BossClimax"
+                : (wantMidBoss ? "MidBoss" : "BattleNormal"))));
+
+            float targetAmb = _usingExternalBgm ? (inRun ? 0.06f : 0.14f) : (inRun ? 0.16f : 0.72f);
+            float targetTitle = inTitleOrHub ? 1f : 0f;
+            float targetNorm = wantNormal ? 1f : 0f;
+            float targetMid = wantMidBoss ? 1f : 0f;
+            float targetBoss = wantBoss ? 1f : 0f;
+            float targetWin = inWon ? 1f : 0f;
+            float targetLose = inLost ? 1f : 0f;
+
+            float step = instant ? 1f : Time.unscaledDeltaTime * 2.1f;
             _wAmbient = Mathf.MoveTowards(_wAmbient, targetAmb, step);
             _wTitleHub = Mathf.MoveTowards(_wTitleHub, targetTitle, step);
             _wNormal = Mathf.MoveTowards(_wNormal, targetNorm, step);
-            _wAwakened = Mathf.MoveTowards(_wAwakened, targetAwake, step);
+            _wMidBoss = Mathf.MoveTowards(_wMidBoss, targetMid, step);
             _wBoss = Mathf.MoveTowards(_wBoss, targetBoss, step);
+            _wResultWin = Mathf.MoveTowards(_wResultWin, targetWin, step);
+            _wResultLose = Mathf.MoveTowards(_wResultLose, targetLose, step);
 
-            float menuDuck = paused ? 0.50f : 1f;
+            float menuDuck = paused ? 0.46f : 1f;
             float musicGain = MusicVol * menuDuck * CurrentDuckMultiplier;
+            float bgmScale = _usingExternalBgm ? 0.62f : 0.44f;
 
             if (_ambientSource != null) _ambientSource.volume = musicGain * 0.30f * _wAmbient;
-            if (_bgmTitleHubSource != null) _bgmTitleHubSource.volume = musicGain * 0.42f * _wTitleHub;
-            if (_bgmNormalSource != null) _bgmNormalSource.volume = musicGain * 0.42f * _wNormal;
-            if (_bgmAwakenedSource != null) _bgmAwakenedSource.volume = musicGain * 0.46f * _wAwakened;
-            if (_bgmBossSource != null) _bgmBossSource.volume = musicGain * 0.44f * _wBoss;
+            SyncStreamingChannel(_bgmTitleHubSource, _wTitleHub, musicGain * bgmScale * _wTitleHub, pauseInsteadOfStop: false);
+            SyncStreamingChannel(_bgmNormalSource, _wNormal, musicGain * bgmScale * _wNormal, pauseInsteadOfStop: true);
+            SyncStreamingChannel(_bgmMidBossSource, _wMidBoss, musicGain * (bgmScale * 1.04f) * _wMidBoss, pauseInsteadOfStop: false);
+            SyncStreamingChannel(_bgmBossSource, _wBoss, musicGain * (bgmScale * 1.08f) * _wBoss, pauseInsteadOfStop: false);
+            SyncStreamingChannel(_bgmResultWinSource, _wResultWin, musicGain * bgmScale * _wResultWin, pauseInsteadOfStop: false);
+            SyncStreamingChannel(_bgmResultLoseSource, _wResultLose, musicGain * bgmScale * _wResultLose, pauseInsteadOfStop: false);
 
             if (_sfxPool != null)
             {
@@ -320,36 +376,46 @@ namespace RedHoodSurvivor
             }
         }
 
+        static AudioClip PickVariation(AudioClip[] clips, ref int lastIdx)
+        {
+            if (clips == null || clips.Length == 0) return null;
+            if (clips.Length == 1) return clips[0];
+            int idx = UnityEngine.Random.Range(0, clips.Length);
+            if (idx == lastIdx) idx = (idx + 1) % clips.Length;
+            lastIdx = idx;
+            return clips[idx];
+        }
+
         public void PlayPunch(Vector3? worldPos = null)
         {
             float now = Time.unscaledTime;
-            if (now - _lastPunchTime < 0.055f) return;
+            if (now - _lastPunchTime < 0.060f) return;
             _lastPunchTime = now;
-            PlaySfxVoice(_punchClip, 0.48f, UnityEngine.Random.Range(0.91f, 1.11f), worldPos);
+            PlaySfxVoice(PickVariation(_punchClips, ref _lastPunchIdx), 0.56f, UnityEngine.Random.Range(0.93f, 1.09f), worldPos);
         }
 
         public void PlayBladeSlash(Vector3? worldPos = null)
         {
             float now = Time.unscaledTime;
-            if (now - _lastSlashTime < 0.048f) return;
+            if (now - _lastSlashTime < 0.055f) return;
             _lastSlashTime = now;
-            PlaySfxVoice(_bladeSlashClip, 0.44f, UnityEngine.Random.Range(0.94f, 1.12f), worldPos);
+            PlaySfxVoice(PickVariation(_slashClips, ref _lastSlashIdx), 0.50f, UnityEngine.Random.Range(0.94f, 1.10f), worldPos);
         }
 
         public void PlayWhip(Vector3? worldPos = null)
         {
             float now = Time.unscaledTime;
-            if (now - _lastWhipTime < 0.060f) return;
+            if (now - _lastWhipTime < 0.070f) return;
             _lastWhipTime = now;
-            PlaySfxVoice(_whipClip, 0.48f, UnityEngine.Random.Range(0.93f, 1.07f), worldPos);
+            PlaySfxVoice(PickVariation(_whipClips, ref _lastWhipIdx), 0.56f, UnityEngine.Random.Range(0.94f, 1.06f), worldPos);
         }
 
         public void PlayCritHit(Vector3? worldPos = null)
         {
             float now = Time.unscaledTime;
-            if (now - _lastCritTime < 0.055f) return;
+            if (now - _lastCritTime < 0.065f) return;
             _lastCritTime = now;
-            PlaySfxVoice(_critClip, 0.52f, UnityEngine.Random.Range(0.96f, 1.08f), worldPos);
+            PlaySfxVoice(PickVariation(_heavyClips, ref _lastHeavyIdx), 0.62f, UnityEngine.Random.Range(0.95f, 1.07f), worldPos);
         }
 
         public void PlayLightning(Vector3? worldPos = null)
@@ -371,16 +437,26 @@ namespace RedHoodSurvivor
         public void PlayExplosion(Vector3? worldPos = null)
         {
             float now = Time.unscaledTime;
-            if (now - _lastExplosionTime < 0.075f) return;
+            if (now - _lastExplosionTime < 0.080f) return;
             _lastExplosionTime = now;
             TriggerSidechainDuck(0.66f, 0.16f);
-            PlaySfxVoice(_explosionClip, 0.60f, UnityEngine.Random.Range(0.88f, 1.10f), worldPos);
+            AudioClip heavy = PickVariation(_heavyClips, ref _lastHeavyIdx);
+            if (heavy != null) PlaySfxVoice(heavy, 0.56f, UnityEngine.Random.Range(0.86f, 1.02f), worldPos);
+            PlaySfxVoice(_explosionClip, 0.44f, UnityEngine.Random.Range(0.88f, 1.08f), worldPos);
         }
 
         public void PlayMikiri()
         {
-            TriggerSidechainDuck(0.42f, 0.28f);
-            PlayMilestoneVoice(_mikiriClip, 0.94f, 1f);
+            TriggerSidechainDuck(0.38f, 0.32f);
+            AudioClip flash = PickVariation(_mikiriFlashClips, ref _lastMikiriIdx);
+            int burstIdx = _mikiriBurstClips != null && _mikiriBurstClips.Length > 0
+                ? (_lastMikiriIdx >= 0 ? _lastMikiriIdx % _mikiriBurstClips.Length : 0)
+                : -1;
+            PlayMilestoneVoice(flash, 0.92f, UnityEngine.Random.Range(0.97f, 1.03f));
+            if (burstIdx >= 0 && _mikiriBurstClips[burstIdx] != null)
+            {
+                PlayMilestoneVoice(_mikiriBurstClips[burstIdx], 0.78f, UnityEngine.Random.Range(0.97f, 1.03f));
+            }
         }
 
         public void PlayHitPlayer()
@@ -397,8 +473,12 @@ namespace RedHoodSurvivor
 
         public void PlayAwakening()
         {
-            TriggerSidechainDuck(0.38f, 0.36f);
-            PlayMilestoneVoice(_awakeningClip, 0.92f, 1f);
+            TriggerSidechainDuck(0.36f, 0.40f);
+            if (_mikiriBurstClips != null && _mikiriBurstClips.Length > 0 && _mikiriBurstClips[0] != null)
+            {
+                PlayMilestoneVoice(_mikiriBurstClips[0], 0.72f, 0.92f);
+            }
+            PlayMilestoneVoice(_awakeningClip, 0.86f, 1f);
         }
 
         public void PlayChestOpen()
@@ -424,6 +504,33 @@ namespace RedHoodSurvivor
             PlaySfxVoice(_uiClickClip, 0.52f, UnityEngine.Random.Range(0.97f, 1.03f));
         }
 
+        AudioClip LoadBgmOrBuild(string resourceSubPath, Func<AudioClip> synthFallback)
+        {
+            AudioClip external = Resources.Load<AudioClip>("Audio/" + resourceSubPath);
+            if (external != null)
+            {
+                LoadedExternalBgmCount++;
+                return external;
+            }
+            return synthFallback();
+        }
+
+        AudioClip[] LoadSfxVariationsOrBuild(string[] resourceSubPaths, Func<AudioClip> synthFallback)
+        {
+            var list = new System.Collections.Generic.List<AudioClip>(resourceSubPaths.Length);
+            for (int i = 0; i < resourceSubPaths.Length; i++)
+            {
+                AudioClip c = Resources.Load<AudioClip>("Audio/" + resourceSubPaths[i]);
+                if (c != null)
+                {
+                    list.Add(c);
+                    LoadedExternalSfxCount++;
+                }
+            }
+            if (list.Count > 0) return list.ToArray();
+            return new[] { synthFallback() };
+        }
+
         static AudioClip LoadOrBuild(string resourceName, Func<AudioClip> synthFallback)
         {
             AudioClip external = Resources.Load<AudioClip>("Audio/" + resourceName);
@@ -433,29 +540,50 @@ namespace RedHoodSurvivor
 
         void BuildAllClips()
         {
-            _pickupClip = LoadOrBuild("se_xp_pickup", () => BuildBellPickupClip("PickupGemBell", 0.12f, 740f));
+            LoadedExternalBgmCount = 0;
+            LoadedExternalSfxCount = 0;
+
+            _pickupClip = LoadOrBuild("SFX/se_xp_pickup", () => BuildBellPickupClip("PickupGemBell", 0.12f, 740f));
             _pickupSparkleClip = BuildTriadClip("PickupSparkle", new[] { 1174.66f, 1479.98f }, 0.055f, 0.32f);
-            _punchClip = LoadOrBuild("se_punch_hit", () => BuildPunchClip("PunchImpact", 0.13f, 225f, 46f));
-            _bladeSlashClip = LoadOrBuild("se_blade_slash", () => BuildBladeSlashClip("BladeSlash", 0.12f));
-            _whipClip = LoadOrBuild("se_whip_crack", () => BuildWhooshClip("HoodWhip", 0.14f, 420f, 1280f, 0.40f));
-            _critClip = LoadOrBuild("se_crit_hit", () => BuildCritHitClip("CritImpact", 0.14f));
-            _lightningClip = LoadOrBuild("se_lightning", () => BuildLightningClip("ChainLightning", 0.17f));
-            _enemyPopClip = LoadOrBuild("se_enemy_pop", () => BuildSweepClip("EnemyPop", 0.08f, 350f, 108f, 0.35f));
-            _mikiriClip = LoadOrBuild("se_mikiri_counter", () => BuildMikiriLayeredClip("MikiriParryCounter", 0.46f));
-            _hitPlayerClip = LoadOrBuild("se_player_hit", () => BuildHitPlayerClip("PlayerHit", 0.18f));
-            _milestoneClip = LoadOrBuild("se_level_up", () => BuildTriadClip("MilestoneSting", new[] { 587.33f, 739.99f, 880.00f }, 0.11f, 0.38f));
-            _awakeningClip = LoadOrBuild("se_shura_awakening", () => BuildAwakeningClip("ShuraAwakening", 0.66f));
-            _chestOpenClip = LoadOrBuild("se_chest_open", () => BuildTriadClip("ChestOpenRoll", new[] { 440f, 523.25f, 659.25f, 783.99f, 1046.5f }, 0.068f, 0.42f));
-            _evolutionClip = LoadOrBuild("se_weapon_evolution", () => BuildTriadClip("EvolutionFanfare", new[] { 587.33f, 739.99f, 880.00f, 1174.66f, 1479.98f }, 0.108f, 0.44f));
-            _explosionClip = LoadOrBuild("se_explosion", () => BuildExplosionClip("AppleBlast", 0.26f));
-            _wolfHowlClip = LoadOrBuild("se_wolf_howl", () => BuildWolfHowlClip("BossWolfHowl", 0.95f));
-            _uiClickClip = LoadOrBuild("se_ui_click", () => BuildUiClickClip("UiClick", 0.035f));
+
+            _punchClips = LoadSfxVariationsOrBuild(
+                new[] { "SFX/se_punch_01", "SFX/se_punch_02", "SFX/se_punch_03", "SFX/se_punch_04" },
+                () => BuildPunchClip("PunchImpact", 0.13f, 225f, 46f));
+            _heavyClips = LoadSfxVariationsOrBuild(
+                new[] { "SFX/se_heavy_01", "SFX/se_heavy_02" },
+                () => BuildCritHitClip("CritImpact", 0.14f));
+            _slashClips = LoadSfxVariationsOrBuild(
+                new[] { "SFX/se_slash_01", "SFX/se_slash_02", "SFX/se_slash_03", "SFX/se_slash_04", "SFX/se_slash_05" },
+                () => BuildBladeSlashClip("BladeSlash", 0.12f));
+            _whipClips = LoadSfxVariationsOrBuild(
+                new[] { "SFX/se_whip_01", "SFX/se_whip_02" },
+                () => BuildWhooshClip("HoodWhip", 0.14f, 420f, 1280f, 0.40f));
+            _mikiriFlashClips = LoadSfxVariationsOrBuild(
+                new[] { "SFX/se_mikiri_flash_01", "SFX/se_mikiri_flash_02" },
+                () => BuildMikiriLayeredClip("MikiriParryCounter", 0.46f));
+            _mikiriBurstClips = LoadSfxVariationsOrBuild(
+                new[] { "SFX/se_mikiri_burst_01", "SFX/se_mikiri_burst_02" },
+                () => null);
+
+            _lightningClip = LoadOrBuild("SFX/se_lightning", () => BuildLightningClip("ChainLightning", 0.17f));
+            _enemyPopClip = LoadOrBuild("SFX/se_enemy_pop", () => BuildSweepClip("EnemyPop", 0.08f, 350f, 108f, 0.35f));
+            _hitPlayerClip = LoadOrBuild("SFX/se_player_hit", () => BuildHitPlayerClip("PlayerHit", 0.18f));
+            _milestoneClip = LoadOrBuild("SFX/se_level_up", () => BuildTriadClip("MilestoneSting", new[] { 587.33f, 739.99f, 880.00f }, 0.11f, 0.38f));
+            _awakeningClip = LoadOrBuild("SFX/se_shura_awakening", () => BuildAwakeningClip("ShuraAwakening", 0.66f));
+            _chestOpenClip = LoadOrBuild("SFX/se_chest_open", () => BuildTriadClip("ChestOpenRoll", new[] { 440f, 523.25f, 659.25f, 783.99f, 1046.5f }, 0.068f, 0.42f));
+            _evolutionClip = LoadOrBuild("SFX/se_weapon_evolution", () => BuildTriadClip("EvolutionFanfare", new[] { 587.33f, 739.99f, 880.00f, 1174.66f, 1479.98f }, 0.108f, 0.44f));
+            _explosionClip = LoadOrBuild("SFX/se_explosion", () => BuildExplosionClip("AppleBlast", 0.26f));
+            _wolfHowlClip = LoadOrBuild("SFX/se_wolf_howl", () => BuildWolfHowlClip("BossWolfHowl", 0.95f));
+            _uiClickClip = LoadOrBuild("SFX/se_ui_click", () => BuildUiClickClip("UiClick", 0.035f));
 
             _ambientClip = BuildForestWindBed("ForestAmbient", 6.0f);
-            _bgmTitleHubClip = LoadOrBuild("bgm_title_hub", () => BuildBgmTitleHub("BgmTitleHub", 8.0f));
-            _bgmNormalClip = LoadOrBuild("bgm_forest_normal", () => BuildBgmNormal("BgmNormalForest", 8.0f));
-            _bgmAwakenedClip = LoadOrBuild("bgm_shura_awakened", () => BuildBgmAwakened("BgmShuraAwakened", 8.0f));
-            _bgmBossClip = LoadOrBuild("bgm_boss_crimson", () => BuildBgmBoss("BgmCrimsonBoss", 8.0f));
+            _bgmTitleHubClip = LoadBgmOrBuild("BGM/bgm_title_hub", () => BuildBgmTitleHub("BgmTitleHub", 8.0f));
+            _bgmNormalClip = LoadBgmOrBuild("BGM/bgm_battle_normal", () => BuildBgmNormal("BgmNormalForest", 8.0f));
+            _bgmMidBossClip = LoadBgmOrBuild("BGM/bgm_midboss", () => BuildBgmAwakened("BgmMidBossFallback", 8.0f));
+            _bgmBossClip = LoadBgmOrBuild("BGM/bgm_boss", () => BuildBgmBoss("BgmCrimsonBoss", 8.0f));
+            _bgmResultWinClip = LoadBgmOrBuild("BGM/bgm_result_win", () => BuildBgmTitleHub("BgmResultWinFallback", 8.0f));
+            _bgmResultLoseClip = LoadBgmOrBuild("BGM/bgm_result_lose", () => BuildBgmTitleHub("BgmResultLoseFallback", 8.0f));
+            _usingExternalBgm = LoadedExternalBgmCount > 0;
         }
 
         AudioClip BuildBellPickupClip(string clipName, float duration, float baseFreq)

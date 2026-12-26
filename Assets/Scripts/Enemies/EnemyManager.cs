@@ -49,7 +49,7 @@ namespace RedHoodSurvivor
             (a, b) => a.transform.position.x.CompareTo(b.transform.position.x);
 
         private static readonly float[] MidBossTimes = { 45f, 90f, 135f };
-        private static readonly float[] MidBossHpScales = { 0.85f, 1.35f, 1.85f };
+        private static readonly float[] MidBossHpScales = { 1.00f, 1.65f, 2.25f };
         private static readonly float[] TreasureWolfTimes = { 28f, 68f, 112f, 154f };
 
         private struct BilliardHitRecord
@@ -216,7 +216,7 @@ namespace RedHoodSurvivor
                     {
                         int stageIndex = _endlessMidBossIndex % 3;
                         _endlessMidBossIndex++;
-                        float bossHp = MidBossHpScales[stageIndex] * diff.EnemyHpMult * stageMeta.EnemyHpMult * loopHpBoost;
+                        float bossHp = MidBossHpScales[stageIndex] * ComputeBossBuildHpMultiplier() * diff.EnemyHpMult * stageMeta.EnemyHpMult * loopHpBoost;
                         SpawnMidBossByIndex(stageIndex, bossHp, speedMult, dmgMult);
                     }
                 }
@@ -225,7 +225,7 @@ namespace RedHoodSurvivor
                 {
                     _endlessAlphaCount++;
                     _nextEndlessAlphaTime += targetSecs;
-                    float alphaHp = 1.25f * diff.EnemyHpMult * stageMeta.EnemyHpMult * loopHpBoost;
+                    float alphaHp = 1.45f * ComputeBossBuildHpMultiplier() * diff.EnemyHpMult * stageMeta.EnemyHpMult * loopHpBoost;
                     _activeBoss = SpawnWolf(WolfKind.AlphaBoss, alphaHp, speedMult, dmgMult);
                     if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayWolfHowl();
                     if (FeelAndVfxManager.Instance != null)
@@ -240,7 +240,7 @@ namespace RedHoodSurvivor
                 if (_midBossStage < MidBossTimes.Length && elapsed >= MidBossTimes[_midBossStage])
                 {
                     int stageIndex = _midBossStage;
-                    float bossHp = MidBossHpScales[stageIndex] * diff.EnemyHpMult * stageMeta.EnemyHpMult;
+                    float bossHp = MidBossHpScales[stageIndex] * ComputeBossBuildHpMultiplier() * diff.EnemyHpMult * stageMeta.EnemyHpMult;
                     _midBossStage++;
                     SpawnMidBossByIndex(stageIndex, bossHp, speedMult, dmgMult);
                 }
@@ -248,7 +248,8 @@ namespace RedHoodSurvivor
                 if (!_alphaBossSpawned && elapsed >= targetSecs)
                 {
                     _alphaBossSpawned = true;
-                    _activeBoss = SpawnWolf(WolfKind.AlphaBoss, 1.25f * diff.EnemyHpMult * stageMeta.EnemyHpMult, speedMult, dmgMult);
+                    float alphaHp = 1.45f * ComputeBossBuildHpMultiplier() * diff.EnemyHpMult * stageMeta.EnemyHpMult;
+                    _activeBoss = SpawnWolf(WolfKind.AlphaBoss, alphaHp, speedMult, dmgMult);
                     if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayWolfHowl();
                     if (FeelAndVfxManager.Instance != null)
                     {
@@ -293,11 +294,11 @@ namespace RedHoodSurvivor
                     title = L10n.Get("boss.name_granny", "おばあちゃん変装オオカミ");
                     hpRatio = _activeBoss.CurrentHp / _activeBoss.MaxHp;
                 }
-                loop.SetBossStatus(true, title, hpRatio);
+                loop.SetBossStatus(true, title, hpRatio, _activeBoss.Kind == WolfKind.AlphaBoss);
             }
             else
             {
-                loop.SetBossStatus(false, "", 0f);
+                loop.SetBossStatus(false, "", 0f, false);
             }
 
             float dt = Time.deltaTime;
@@ -394,6 +395,37 @@ namespace RedHoodSurvivor
             }
         }
 
+        /// <summary>
+        /// Adaptive boss HP multiplier (1.0x - 3.2x) reflecting current player weapon evolutions,
+        /// attack multipliers, crit power, fire rate, and boss-slaying relics so high-roll builds
+        /// still get a proper boss showdown without making modest builds feel spongy.
+        /// </summary>
+        float ComputeBossBuildHpMultiplier()
+        {
+            var combat = AutoAttackController.ActiveInstance;
+            if (combat == null) return 1.0f;
+
+            int evolvedWeapons = 0;
+            int totalWeaponLevels = 0;
+            foreach (var w in WeaponDatabase.AllWeapons)
+            {
+                totalWeaponLevels += combat.GetLevel(w);
+                if (combat.IsEvolved(w)) evolvedWeapons++;
+            }
+
+            float critEv = 1f + Mathf.Clamp01(combat.CritChance) * (combat.CritDamageMultiplier - 1f);
+            float hasteFactor = 1f / Mathf.Clamp(combat.CooldownMultiplier, 0.30f, 1.0f);
+            float projFactor = 1f + combat.BonusProjectiles * 0.28f;
+            float weaponDepth = 1f + Mathf.Max(0, totalWeaponLevels - 4) * 0.045f + evolvedWeapons * 0.34f;
+            float relicBonus = (combat.HasRelic(RelicKind.RelicGiantSlayer) ? 1.28f : 1f)
+                             * (combat.HasRelic(RelicKind.RelicHotSpice) ? 1.15f : 1f);
+
+            float powerScore = combat.DamageMultiplier * critEv * Mathf.Sqrt(hasteFactor) * projFactor * weaponDepth * relicBonus;
+            // Smooth sub-linear scaling: modest builds stay near 1.0x-1.35x, stacked late-game builds scale up to 3.2x
+            float scaled = 1f + Mathf.Max(0f, Mathf.Pow(Mathf.Max(1f, powerScore), 0.52f) - 1f) * 0.85f;
+            return Mathf.Clamp(scaled, 1.0f, 3.2f);
+        }
+
         void SpawnMidBossByIndex(int stageIndex, float bossHp, float speedMult, float dmgMult)
         {
             string spawnBanner;
@@ -457,7 +489,7 @@ namespace RedHoodSurvivor
                         _frostTelegraphTimer = 1.6f;
                         if (FeelAndVfxManager.Instance != null)
                         {
-                            FeelAndVfxManager.Instance.PlayMagicCircle(pos, 7.6f, 8.2f, Palette.FrostCrystal, Palette.VfxCoreWhite, 1.6f, 65f, true);
+                            FeelAndVfxManager.Instance.PlayFrostNovaTelegraph(pos, 8.0f, 1.6f);
                         }
                     }
                 }
@@ -527,9 +559,7 @@ namespace RedHoodSurvivor
             float dmg = 65f * Mathf.Max(1f, hpScale * 0.65f);
             if (FeelAndVfxManager.Instance != null)
             {
-                FeelAndVfxManager.Instance.PlayShockwaveRing(center, 0.9f, wolfRadius * 2.15f, Palette.FrostCrystal, Palette.VfxCoreWhite, 0.34f, true);
-                FeelAndVfxManager.Instance.PlayImpactCrown(center, 1.1f, wolfRadius * 1.65f, 2.2f, Palette.FrostCrystal, Palette.VfxCoreWhite, 0.38f, true);
-                FeelAndVfxManager.Instance.PlayStarGlitter(center + Vector3.up * 0.7f, Palette.FrostCrystal, 16, 2.0f, 1.15f, 2.2f);
+                FeelAndVfxManager.Instance.PlayFrostNovaEruption(center, wolfRadius);
             }
             if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayExplosion(center);
 
@@ -780,10 +810,7 @@ namespace RedHoodSurvivor
 
             if (FeelAndVfxManager.Instance != null)
             {
-                FeelAndVfxManager.Instance.PlayBurst(center + Vector3.up * 0.45f, Palette.AccentDanger, 16, 1.45f, 1.25f, 2.2f);
-                FeelAndVfxManager.Instance.PlayShockwaveRing(center, 0.6f, blastR * 2.05f, Palette.AccentEvoGold, Palette.AccentDanger, 0.25f, true);
-                FeelAndVfxManager.Instance.PlayLightFlash(center, Palette.AccentDanger, 5.2f, blastR * 2.4f, 0.20f);
-                FeelAndVfxManager.Instance.PlayGroundScorch(center, blastR * 0.78f, Palette.AccentDanger, 1.15f);
+                FeelAndVfxManager.Instance.PlayFireballExplosion(center, blastR * 0.85f, Palette.AccentDanger, Palette.AccentEvoGold, false);
             }
             if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayExplosion(center);
 

@@ -29,33 +29,39 @@ namespace RedHoodSurvivor
         private DamageSourceId _damageSource = DamageSourceId.WeaponWine;
         private System.Action<HazardZone> _onRelease;
         private MeshRenderer _renderer;
-        private MeshRenderer _crestRenderer;
+        private MeshRenderer _flameCrownRenderer;
         private GameObject _berryClusterRoot;
+        private GameObject _thornWreathRoot;
+        private GameObject _outerBrambleWreath;
         private Material _wineMat;
         private Material _hellfireMat;
         private Material _trapDiscMat;
         private Material _brambleDiscMat;
-        private Material _wineCrestMat;
-        private Material _hellfireCrestMat;
-        private Material _trapCrestMat;
-        private Material _brambleCrestMat;
+        private Material _wineFlameCrownMat;
+        private Material _hellfireFlameCrownMat;
         private Material _berryBulbMat;
+        private Material _evoBerryBulbMat;
         private Material _thornStemMat;
+        private Material _brambleVineMat;
 
         void Awake()
         {
-            _wineMat = ToonMaterialFactory.CreateVfx(Palette.AccentWine, Palette.AccentHellfire, 4, 3.2f, 0.32f, 1.55f, true);
-            _hellfireMat = ToonMaterialFactory.CreateVfx(Palette.AccentHellfire, Palette.VfxCoreWhite, 4, 4.4f, 0.40f, 1.75f, true);
-            _trapDiscMat = ToonMaterialFactory.CreateVfx(Palette.RedHoodPrimary, Palette.AccentWine, 1, 3.6f, 0.25f, 1.38f, true);
-            _brambleDiscMat = ToonMaterialFactory.CreateVfx(Palette.AccentWine, Palette.AccentHeal, 4, 3.8f, 0.26f, 1.42f, true);
+            // Mode 11: Organic spilled-wine liquid puddle with boiling bubbles & flame tongues (no geometric circles!)
+            _wineMat = ToonMaterialFactory.CreateVfx(Palette.AccentWine, Palette.AccentAura, 11, 3.2f, 0.78f, 1.95f, false);
+            _hellfireMat = ToonMaterialFactory.CreateVfx(Palette.AccentWine, Palette.AccentHellfire, 11, 4.6f, 0.84f, 2.25f, false);
 
-            _wineCrestMat = ToonMaterialFactory.CreateVfx(Palette.AccentWine, Palette.AccentEvoGold, 8, 2.2f, 0.56f, 1.65f, true);
-            _hellfireCrestMat = ToonMaterialFactory.CreateVfx(Palette.AccentHellfire, Palette.VfxCoreWhite, 8, 3.0f, 0.62f, 1.75f, true);
-            _trapCrestMat = ToonMaterialFactory.CreateVfx(Palette.RedHoodPrimary, Palette.AccentEvoGold, 8, 2.6f, 0.46f, 1.50f, true);
-            _brambleCrestMat = ToonMaterialFactory.CreateVfx(Palette.AccentHeal, Palette.AccentHellfire, 8, 2.8f, 0.56f, 1.65f, true);
+            // Mode 12: Creeping thorny bramble tendrils & glowing toxic poison spore cells (no geometric circles!)
+            _trapDiscMat = ToonMaterialFactory.CreateVfx(new Color(0.18f, 0.40f, 0.22f), Palette.AccentWine, 12, 2.4f, 0.74f, 1.75f, false);
+            _brambleDiscMat = ToonMaterialFactory.CreateVfx(new Color(0.15f, 0.44f, 0.24f), Palette.AccentHeal, 12, 3.4f, 0.82f, 1.95f, false);
 
-            _berryBulbMat = ToonMaterialFactory.CreateToon(Palette.RedHoodPrimary, 1.4f, 0.5f, Palette.AccentDanger * 0.9f);
-            _thornStemMat = ToonMaterialFactory.CreateToon(new Color(0.18f, 0.34f, 0.20f), 1.8f, 0.2f);
+            // Mode 9: Subtle low 3D rising flame rim around burning wine/hellfire pools
+            _wineFlameCrownMat = ToonMaterialFactory.CreateVfx(Palette.AccentDanger, Palette.AccentWine, 9, 5.4f, 0.44f, 1.95f, true);
+            _hellfireFlameCrownMat = ToonMaterialFactory.CreateVfx(Palette.AccentHellfire, Palette.VfxCoreWhite, 9, 6.8f, 0.52f, 2.15f, true);
+
+            _berryBulbMat = ToonMaterialFactory.CreateToon(Palette.RedHoodPrimary, 1.4f, 0.5f, Palette.AccentWine * 0.65f);
+            _evoBerryBulbMat = ToonMaterialFactory.CreateToon(Palette.AccentWine, 1.4f, 0.55f, Palette.AccentHeal * 0.55f);
+            _thornStemMat = ToonMaterialFactory.CreateToon(new Color(0.16f, 0.32f, 0.18f), 1.6f, 0.22f);
+            _brambleVineMat = ToonMaterialFactory.CreateToon(new Color(0.24f, 0.16f, 0.26f), 1.7f, 0.32f, Palette.AccentHeal * 0.22f);
 
             var disc = new GameObject("HazardDisc");
             disc.transform.SetParent(transform, false);
@@ -66,14 +72,31 @@ namespace RedHoodSurvivor
             _renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             _renderer.receiveShadows = false;
 
-            var crest = new GameObject("MagicCrestDisc");
-            crest.transform.SetParent(transform, false);
-            crest.transform.localPosition = new Vector3(0f, 0.054f, 0f);
-            var cmf = crest.AddComponent<MeshFilter>();
-            cmf.sharedMesh = ProceduralVfxMeshes.GetSoftDisc();
-            _crestRenderer = crest.AddComponent<MeshRenderer>();
-            _crestRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            _crestRenderer.receiveShadows = false;
+            var crown = new GameObject("FlameRimCrown");
+            crown.transform.SetParent(transform, false);
+            crown.transform.localPosition = new Vector3(0f, 0.03f, 0f);
+            var cmf = crown.AddComponent<MeshFilter>();
+            cmf.sharedMesh = ProceduralVfxMeshes.GetImpactCrownMesh();
+            _flameCrownRenderer = crown.AddComponent<MeshRenderer>();
+            _flameCrownRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _flameCrownRenderer.receiveShadows = false;
+            crown.SetActive(false);
+
+            _thornWreathRoot = new GameObject("ThornVineWreath3D");
+            _thornWreathRoot.transform.SetParent(transform, false);
+            var wmf = _thornWreathRoot.AddComponent<MeshFilter>();
+            wmf.sharedMesh = ProceduralVfxMeshes.GetThornVineRingMesh();
+            var wmr = _thornWreathRoot.AddComponent<MeshRenderer>();
+            wmr.sharedMaterial = _thornStemMat;
+            _thornWreathRoot.SetActive(false);
+
+            _outerBrambleWreath = new GameObject("OuterBrambleWreath3D");
+            _outerBrambleWreath.transform.SetParent(transform, false);
+            var omf = _outerBrambleWreath.AddComponent<MeshFilter>();
+            omf.sharedMesh = ProceduralVfxMeshes.GetThornVineRingMesh();
+            var omr = _outerBrambleWreath.AddComponent<MeshRenderer>();
+            omr.sharedMaterial = _brambleVineMat;
+            _outerBrambleWreath.SetActive(false);
 
             _berryClusterRoot = new GameObject("BerryTrapVisual");
             _berryClusterRoot.transform.SetParent(transform, false);
@@ -120,15 +143,19 @@ namespace RedHoodSurvivor
             _onRelease = onRelease;
 
             if (_berryClusterRoot != null) _berryClusterRoot.SetActive(false);
+            if (_thornWreathRoot != null) _thornWreathRoot.SetActive(false);
+            if (_outerBrambleWreath != null) _outerBrambleWreath.SetActive(false);
             if (_renderer != null)
             {
                 _renderer.sharedMaterial = hellfire ? _hellfireMat : _wineMat;
                 _renderer.transform.localScale = new Vector3(radius, 1f, radius);
             }
-            if (_crestRenderer != null)
+            if (_flameCrownRenderer != null)
             {
-                _crestRenderer.sharedMaterial = hellfire ? _hellfireCrestMat : _wineCrestMat;
-                _crestRenderer.transform.localScale = new Vector3(radius * 0.96f, 1f, radius * 0.96f);
+                _flameCrownRenderer.gameObject.SetActive(true);
+                _flameCrownRenderer.sharedMaterial = hellfire ? _hellfireFlameCrownMat : _wineFlameCrownMat;
+                float crownH = hellfire ? 0.92f : 0.62f;
+                _flameCrownRenderer.transform.localScale = new Vector3(radius * 0.82f, crownH, radius * 0.82f);
             }
         }
 
@@ -149,20 +176,32 @@ namespace RedHoodSurvivor
             _damageSource = DamageSourceId.WeaponBerryTrap;
             _onRelease = onRelease;
 
+            if (_flameCrownRenderer != null) _flameCrownRenderer.gameObject.SetActive(false);
+            if (_outerBrambleWreath != null) _outerBrambleWreath.SetActive(false);
             if (_berryClusterRoot != null)
             {
                 _berryClusterRoot.SetActive(true);
                 _berryClusterRoot.transform.localScale = Vector3.one * (evolved ? 1.25f : 1.0f);
+                var bulbs = _berryClusterRoot.GetComponentsInChildren<Renderer>();
+                for (int i = 0; i < bulbs.Length; i++)
+                {
+                    if (bulbs[i].name.StartsWith("Berry"))
+                    {
+                        bulbs[i].sharedMaterial = evolved ? _evoBerryBulbMat : _berryBulbMat;
+                    }
+                }
+            }
+            if (_thornWreathRoot != null)
+            {
+                _thornWreathRoot.SetActive(true);
+                float wr = triggerRadius * 0.76f;
+                _thornWreathRoot.transform.localScale = new Vector3(wr, evolved ? 1.25f : 1.0f, wr);
+                _thornWreathRoot.transform.localRotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
             }
             if (_renderer != null)
             {
                 _renderer.sharedMaterial = _trapDiscMat;
                 _renderer.transform.localScale = new Vector3(triggerRadius, 1f, triggerRadius);
-            }
-            if (_crestRenderer != null)
-            {
-                _crestRenderer.sharedMaterial = _trapCrestMat;
-                _crestRenderer.transform.localScale = new Vector3(triggerRadius * 0.94f, 1f, triggerRadius * 0.94f);
             }
         }
 
@@ -189,14 +228,24 @@ namespace RedHoodSurvivor
                 }
                 if (_renderer != null)
                 {
-                    float r = _radius * (0.95f + Mathf.Sin(Time.time * 7f) * 0.06f);
+                    float r = _radius * (0.95f + Mathf.Sin(Time.time * 5.5f) * 0.05f);
                     _renderer.transform.localScale = new Vector3(r, 1f, r);
                 }
-                if (_crestRenderer != null)
+                if (_thornWreathRoot != null)
                 {
-                    float r = _radius * 0.94f;
-                    _crestRenderer.transform.localScale = new Vector3(r, 1f, r);
-                    _crestRenderer.transform.Rotate(Vector3.up, 34f * dt, Space.Self);
+                    float wr = _radius * (0.76f + Mathf.Sin(Time.time * 6f) * 0.03f);
+                    _thornWreathRoot.transform.localScale = new Vector3(wr, _evolvedTrap ? 1.25f : 1.0f, wr);
+                }
+
+                _sparkTimer -= dt;
+                if (_sparkTimer <= 0f)
+                {
+                    _sparkTimer = 0.48f;
+                    if (FeelAndVfxManager.Instance != null)
+                    {
+                        Color sporeCol = _evolvedTrap ? Palette.AccentHeal : Palette.AccentWine;
+                        FeelAndVfxManager.Instance.PlayBurst(transform.position + Vector3.up * 0.22f, sporeCol, 3, 0.42f, 0.72f, 1.55f);
+                    }
                 }
 
                 if (_armTimer <= 0f)
@@ -220,30 +269,58 @@ namespace RedHoodSurvivor
                 return;
             }
 
+            float fade = Mathf.Clamp01(_remainingLife / Mathf.Min(0.6f, _totalLife));
+            float pulse = 1f + Mathf.Sin(Time.time * 9f) * 0.04f;
+            float curR = _radius * fade * pulse;
             if (_renderer != null)
             {
-                float fade = Mathf.Clamp01(_remainingLife / Mathf.Min(0.6f, _totalLife));
-                float pulse = 1f + Mathf.Sin(Time.time * 9f) * 0.04f;
-                float r = _radius * fade * pulse;
-                _renderer.transform.localScale = new Vector3(r, 1f, r);
-                if (_crestRenderer != null)
+                _renderer.transform.localScale = new Vector3(curR, 1f, curR);
+            }
+            if (_mode == HazardZoneMode.WineFire || _mode == HazardZoneMode.Hellfire)
+            {
+                if (_flameCrownRenderer != null && _flameCrownRenderer.gameObject.activeSelf)
                 {
-                    _crestRenderer.transform.localScale = new Vector3(r * 0.96f, 1f, r * 0.96f);
-                    _crestRenderer.transform.Rotate(Vector3.up, 42f * dt, Space.Self);
+                    float baseH = _mode == HazardZoneMode.Hellfire ? 0.92f : 0.62f;
+                    float flicker = 0.88f + Mathf.Sin(Time.time * 17f + transform.position.x) * 0.16f;
+                    _flameCrownRenderer.transform.localScale = new Vector3(curR * 0.82f, baseH * fade * flicker, curR * 0.82f);
+                }
+            }
+            else if (_mode == HazardZoneMode.BrambleSnare)
+            {
+                if (_thornWreathRoot != null && _thornWreathRoot.activeSelf)
+                {
+                    _thornWreathRoot.transform.localScale = new Vector3(curR * 0.56f, 1.35f * fade, curR * 0.56f);
+                }
+                if (_outerBrambleWreath != null && _outerBrambleWreath.activeSelf)
+                {
+                    _outerBrambleWreath.transform.localScale = new Vector3(curR * 0.94f, 1.55f * fade, curR * 0.94f);
                 }
             }
 
             _sparkTimer -= dt;
             if (_sparkTimer <= 0f)
             {
-                _sparkTimer = _mode == HazardZoneMode.Hellfire ? 0.24f : 0.36f;
+                _sparkTimer = _mode == HazardZoneMode.Hellfire ? 0.19f : (_mode == HazardZoneMode.WineFire ? 0.25f : 0.34f);
                 if (FeelAndVfxManager.Instance != null)
                 {
-                    Vector2 rnd = UnityEngine.Random.insideUnitCircle * (_radius * 0.72f);
-                    Color c = _mode == HazardZoneMode.BrambleSnare
-                        ? Palette.AccentHeal
-                        : (_mode == HazardZoneMode.Hellfire ? Palette.AccentHellfire : Palette.AccentWine);
-                    FeelAndVfxManager.Instance.PlayStarGlitter(transform.position + new Vector3(rnd.x, 0.22f, rnd.y), c, 3, 0.35f, 0.80f);
+                    if (_mode == HazardZoneMode.WineFire)
+                    {
+                        FeelAndVfxManager.Instance.PlayTurbulentFirePlume(
+                            transform.position + Vector3.up * 0.08f,
+                            Palette.AccentDanger, Palette.AccentWine, 5, _radius * 0.62f, 0.78f, 0.88f, 1.95f);
+                    }
+                    else if (_mode == HazardZoneMode.Hellfire)
+                    {
+                        FeelAndVfxManager.Instance.PlayTurbulentFirePlume(
+                            transform.position + Vector3.up * 0.08f,
+                            Palette.AccentHellfire, Palette.VfxCoreWhite, 7, _radius * 0.68f, 0.95f, 1.05f, 2.25f);
+                    }
+                    else
+                    {
+                        FeelAndVfxManager.Instance.PlayTurbulentRibbonSwirl(
+                            transform.position + Vector3.up * 0.18f,
+                            Palette.AccentHeal, Palette.AccentWine, 4, _radius * 0.65f, 0.65f, 1.90f);
+                    }
                 }
             }
 
@@ -282,14 +359,7 @@ namespace RedHoodSurvivor
 
             if (FeelAndVfxManager.Instance != null)
             {
-                Color c = _evolvedTrap ? Palette.AccentWine : Palette.RedHoodPrimary;
-                FeelAndVfxManager.Instance.PlayMagicCircle(center, 0.8f, blastR * 2.0f, c, Palette.AccentHeal, 0.34f, 165f);
-                FeelAndVfxManager.Instance.PlayImpactCrown(center, 0.7f, blastR * 1.5f, 1.35f, c, Palette.VfxCoreWhite, 0.24f);
-                FeelAndVfxManager.Instance.PlayDistortionWave(center, 0.7f, blastR * 2.1f, 0.24f, c);
-                FeelAndVfxManager.Instance.PlayDirectionalSparks(center + Vector3.up * 0.4f, Vector3.zero, c, 12, 1.15f, 1.0f);
-                FeelAndVfxManager.Instance.PlayStarGlitter(center + Vector3.up * 0.5f, Palette.AccentHeal, 7, blastR * 0.45f, 1.0f);
-                FeelAndVfxManager.Instance.PlayLightFlash(center, c, 4.6f, blastR * 2.3f, 0.18f);
-                FeelAndVfxManager.Instance.PlayGroundScorch(center, blastR * 0.78f, Palette.AccentWine, 1.1f);
+                FeelAndVfxManager.Instance.PlayBerryTrapDetonation(center, blastR, _evolvedTrap);
             }
             if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayExplosion(center);
 
@@ -332,14 +402,21 @@ namespace RedHoodSurvivor
                     _renderer.sharedMaterial = _brambleDiscMat;
                     _renderer.transform.localScale = new Vector3(_radius, 1f, _radius);
                 }
-                if (_crestRenderer != null)
+                if (_thornWreathRoot != null)
                 {
-                    _crestRenderer.sharedMaterial = _brambleCrestMat;
-                    _crestRenderer.transform.localScale = new Vector3(_radius * 0.96f, 1f, _radius * 0.96f);
+                    _thornWreathRoot.SetActive(true);
+                    _thornWreathRoot.transform.localScale = new Vector3(_radius * 0.56f, 1.35f, _radius * 0.56f);
+                }
+                if (_outerBrambleWreath != null)
+                {
+                    _outerBrambleWreath.SetActive(true);
+                    _outerBrambleWreath.transform.localScale = new Vector3(_radius * 0.94f, 1.55f, _radius * 0.94f);
+                    _outerBrambleWreath.transform.localRotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
                 }
             }
             else
             {
+                if (_thornWreathRoot != null) _thornWreathRoot.SetActive(false);
                 _onRelease?.Invoke(this);
             }
         }

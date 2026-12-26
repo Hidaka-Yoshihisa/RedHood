@@ -41,7 +41,7 @@ namespace RedHoodSurvivor
         public static void ApplyStagePreviewLighting(StageId stage)
         {
             Light dir = null;
-            foreach (var l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
+            foreach (var l in Object.FindObjectsByType<Light>())
             {
                 if (l.type == LightType.Directional) { dir = l; break; }
             }

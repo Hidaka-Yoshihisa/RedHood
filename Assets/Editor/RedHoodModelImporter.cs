@@ -9,6 +9,7 @@ namespace RedHoodSurvivor.Editor
     /// </summary>
     public class RedHoodModelImporter : AssetPostprocessor
     {
+        private const string BossModelsDir = "Assets/Resources/Models/Bosses/";
         private const string MixamoFbxPath = "Assets/Resources/Models/RedHood_Mixamo.fbx";
         private const string MixamoAlbedoPrefix = "Assets/Resources/Models/RedHood_Mixamo_Albedo";
         private const string LegacyFbxPath = "Assets/Resources/Models/RedHood_Rossi.fbx";
@@ -35,6 +36,24 @@ namespace RedHoodSurvivor.Editor
                 importer.animationType = ModelImporterAnimationType.Generic;
                 importer.avatarSetup = ModelImporterAvatarSetup.NoAvatar;
                 importer.animationCompression = ModelImporterAnimationCompression.Off;
+                importer.isReadable = false;
+                importer.importNormals = ModelImporterNormals.Import;
+                importer.meshCompression = ModelImporterMeshCompression.Off;
+                importer.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
+                return;
+            }
+
+            if (assetPath.StartsWith(BossModelsDir) && assetPath.EndsWith(".fbx", System.StringComparison.OrdinalIgnoreCase))
+            {
+                var importer = (ModelImporter)assetImporter;
+                importer.globalScale = 1.0f;
+                importer.useFileScale = true;
+                importer.importBlendShapes = false;
+                importer.importAnimation = false;
+                importer.importCameras = false;
+                importer.importLights = false;
+                importer.animationType = ModelImporterAnimationType.Generic;
+                importer.avatarSetup = ModelImporterAvatarSetup.NoAvatar;
                 importer.isReadable = false;
                 importer.importNormals = ModelImporterNormals.Import;
                 importer.meshCompression = ModelImporterMeshCompression.Off;
@@ -100,7 +119,10 @@ namespace RedHoodSurvivor.Editor
                 return;
             }
 
-            bool is2K = assetPath.StartsWith(MixamoAlbedoPrefix) || assetPath.StartsWith(CharTexPrefix) || assetPath.StartsWith(CapePrefix);
+            bool is2K = assetPath.StartsWith(MixamoAlbedoPrefix)
+                     || assetPath.StartsWith(CharTexPrefix)
+                     || assetPath.StartsWith(CapePrefix)
+                     || (assetPath.StartsWith(BossModelsDir) && assetPath.EndsWith("_Albedo.png", System.StringComparison.OrdinalIgnoreCase));
             bool isEye = assetPath.StartsWith(EyeIrisPrefix);
             bool isCharTex = is2K || assetPath.StartsWith(FacePrefix) || assetPath.StartsWith(HairPrefix) || assetPath.StartsWith(SkirtPrefix) || isEye;
             if (!isCharTex) return;

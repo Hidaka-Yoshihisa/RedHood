@@ -16,6 +16,10 @@ namespace RedHoodSurvivor
         private static Mesh _softDisc;
         private static Mesh _telegraphQuad;
         private static Mesh _afterimageSilhouette;
+        private static Mesh _fireballDome;
+        private static Mesh _flamePillar;
+        private static Mesh _thornVineRing;
+        private static Mesh _crystalSpikeCluster;
         private static Texture2D _sparkSprite;
         private static Texture2D _fantasyStarTex;
         private static Texture2D _streakTex;
@@ -365,6 +369,265 @@ namespace RedHoodSurvivor
 
             _afterimageSilhouette = BuildMesh("VfxAfterimageSilhouette", verts, uvs, tris.ToArray());
             return _afterimageSilhouette;
+        }
+
+        /// <summary>
+        /// 3D UV-mapped explosion hemisphere dome (radius ~1.0, height ~0.92) for volumetric Voronoi fireball blasts.
+        /// </summary>
+        public static Mesh GetFireballDomeMesh()
+        {
+            if (_fireballDome != null) return _fireballDome;
+
+            const int radSegs = 24;
+            const int elevSegs = 10;
+            var verts = new Vector3[(radSegs + 1) * (elevSegs + 1)];
+            var uvs = new Vector2[verts.Length];
+            var tris = new List<int>(radSegs * elevSegs * 6);
+
+            for (int e = 0; e <= elevSegs; e++)
+            {
+                float v = (float)e / elevSegs;
+                float phi = v * Mathf.PI * 0.5f;
+                float r = Mathf.Cos(phi);
+                float y = Mathf.Sin(phi) * 0.94f;
+                for (int s = 0; s <= radSegs; s++)
+                {
+                    float u = (float)s / radSegs;
+                    float theta = u * Mathf.PI * 2f;
+                    // Subtle organic lobing so the fireball silhouette feels hand-crafted rather than a rigid CAD sphere
+                    float lobe = 1.0f + 0.05f * Mathf.Sin(theta * 5f + v * 4f) * Mathf.Sin(v * Mathf.PI);
+                    int idx = e * (radSegs + 1) + s;
+                    verts[idx] = new Vector3(Mathf.Cos(theta) * r * lobe, y, Mathf.Sin(theta) * r * lobe);
+                    uvs[idx] = new Vector2(u, v);
+                }
+            }
+
+            for (int e = 0; e < elevSegs; e++)
+            {
+                for (int s = 0; s < radSegs; s++)
+                {
+                    int row0 = e * (radSegs + 1);
+                    int row1 = (e + 1) * (radSegs + 1);
+                    tris.Add(row0 + s);
+                    tris.Add(row1 + s);
+                    tris.Add(row1 + s + 1);
+                    tris.Add(row0 + s);
+                    tris.Add(row1 + s + 1);
+                    tris.Add(row0 + s + 1);
+                }
+            }
+
+            _fireballDome = BuildMesh("VfxFireballDome3D", verts, uvs, tris.ToArray());
+            return _fireballDome;
+        }
+
+        /// <summary>
+        /// Tall 3D twisted flame/thunder column cylinder (normalized height 1.0, base flare -> helical column).
+        /// </summary>
+        public static Mesh GetFlamePillarMesh()
+        {
+            if (_flamePillar != null) return _flamePillar;
+
+            const int radSegs = 22;
+            const int hSegs = 10;
+            var verts = new Vector3[(radSegs + 1) * (hSegs + 1)];
+            var uvs = new Vector2[verts.Length];
+            var tris = new List<int>(radSegs * hSegs * 6);
+
+            for (int y = 0; y <= hSegs; y++)
+            {
+                float v = (float)y / hSegs;
+                float baseFlare = Mathf.Exp(-v * 6.5f) * 0.34f;
+                float topTaper = Mathf.Lerp(0.56f, 0.36f, v);
+                float radius = topTaper + baseFlare;
+                float twist = v * 1.45f;
+                for (int x = 0; x <= radSegs; x++)
+                {
+                    float u = (float)x / radSegs;
+                    float ang = u * Mathf.PI * 2f + twist;
+                    float flute = 1.0f + 0.08f * Mathf.Sin(u * Mathf.PI * 2f * 6f);
+                    int idx = y * (radSegs + 1) + x;
+                    verts[idx] = new Vector3(Mathf.Cos(ang) * radius * flute, v, Mathf.Sin(ang) * radius * flute);
+                    uvs[idx] = new Vector2(u, v);
+                }
+            }
+
+            for (int y = 0; y < hSegs; y++)
+            {
+                for (int x = 0; x < radSegs; x++)
+                {
+                    int row0 = y * (radSegs + 1);
+                    int row1 = (y + 1) * (radSegs + 1);
+                    tris.Add(row0 + x);
+                    tris.Add(row1 + x);
+                    tris.Add(row1 + x + 1);
+                    tris.Add(row0 + x);
+                    tris.Add(row1 + x + 1);
+                    tris.Add(row0 + x + 1);
+                }
+            }
+
+            _flamePillar = BuildMesh("VfxFlamePillar3D", verts, uvs, tris.ToArray());
+            return _flamePillar;
+        }
+
+        /// <summary>
+        /// 3D intertwined thorny vine wreath mesh (unit radius ~0.88) with protruding 3D briar spikes for Berry Traps & Bramble Snares.
+        /// </summary>
+        public static Mesh GetThornVineRingMesh()
+        {
+            if (_thornVineRing != null) return _thornVineRing;
+
+            var verts = new List<Vector3>(512);
+            var uvs = new List<Vector2>(512);
+            var tris = new List<int>(1024);
+
+            // Two braided organic vine tubes + 14 sharp 3D thorn cones
+            for (int strand = 0; strand < 2; strand++)
+            {
+                const int ringSegs = 32;
+                const int tubeSegs = 5;
+                int baseVert = verts.Count;
+                float phase = strand * Mathf.PI;
+
+                for (int i = 0; i <= ringSegs; i++)
+                {
+                    float u = (float)i / ringSegs;
+                    float theta = u * Mathf.PI * 2f;
+                    float braidR = 0.82f + 0.09f * Mathf.Cos(theta * 5f + phase);
+                    float braidY = 0.085f + 0.045f * Mathf.Sin(theta * 5f + phase);
+                    Vector3 center = new Vector3(Mathf.Cos(theta) * braidR, braidY, Mathf.Sin(theta) * braidR);
+                    Vector3 radial = new Vector3(Mathf.Cos(theta), 0f, Mathf.Sin(theta));
+
+                    for (int t = 0; t <= tubeSegs; t++)
+                    {
+                        float tv = (float)t / tubeSegs;
+                        float phi = tv * Mathf.PI * 2f;
+                        const float tubeR = 0.055f;
+                        Vector3 offset = radial * (Mathf.Cos(phi) * tubeR) + Vector3.up * (Mathf.Sin(phi) * tubeR);
+                        verts.Add(center + offset);
+                        uvs.Add(new Vector2(u, tv));
+                    }
+                }
+
+                for (int i = 0; i < ringSegs; i++)
+                {
+                    for (int t = 0; t < tubeSegs; t++)
+                    {
+                        int r0 = baseVert + i * (tubeSegs + 1);
+                        int r1 = baseVert + (i + 1) * (tubeSegs + 1);
+                        tris.Add(r0 + t);
+                        tris.Add(r1 + t);
+                        tris.Add(r1 + t + 1);
+                        tris.Add(r0 + t);
+                        tris.Add(r1 + t + 1);
+                        tris.Add(r0 + t + 1);
+                    }
+                }
+            }
+
+            // Protruding 3D briar thorns angled upward and outward
+            const int thornCount = 14;
+            for (int k = 0; k < thornCount; k++)
+            {
+                float theta = (k / (float)thornCount) * Mathf.PI * 2f;
+                float r = 0.82f + 0.07f * Mathf.Cos(theta * 5f);
+                Vector3 root = new Vector3(Mathf.Cos(theta) * r, 0.09f, Mathf.Sin(theta) * r);
+                Vector3 outDir = new Vector3(Mathf.Cos(theta), 0f, Mathf.Sin(theta));
+                Vector3 tangent = new Vector3(-Mathf.Sin(theta), 0f, Mathf.Cos(theta));
+                float tiltSign = (k % 2 == 0) ? 1f : -0.6f;
+                Vector3 tip = root + outDir * (0.16f * tiltSign) + Vector3.up * 0.26f + tangent * 0.06f;
+
+                int b = verts.Count;
+                const float br = 0.052f;
+                verts.Add(root + outDir * br);
+                verts.Add(root + tangent * br);
+                verts.Add(root - outDir * br);
+                verts.Add(root - tangent * br);
+                verts.Add(tip);
+                uvs.Add(new Vector2(0f, 0f));
+                uvs.Add(new Vector2(0.25f, 0f));
+                uvs.Add(new Vector2(0.5f, 0f));
+                uvs.Add(new Vector2(0.75f, 0f));
+                uvs.Add(new Vector2(0.5f, 1f));
+
+                for (int s = 0; s < 4; s++)
+                {
+                    int n = (s + 1) % 4;
+                    tris.Add(b + s);
+                    tris.Add(b + 4);
+                    tris.Add(b + n);
+                }
+            }
+
+            _thornVineRing = BuildMesh("VfxThornVineRing3D", verts.ToArray(), uvs.ToArray(), tris.ToArray());
+            return _thornVineRing;
+        }
+
+        /// <summary>
+        /// Cluster of 7 angled 3D faceted crystal shards jutting out of the ground for Stage 2 Glacial Frost Nova.
+        /// </summary>
+        public static Mesh GetCrystalSpikeClusterMesh()
+        {
+            if (_crystalSpikeCluster != null) return _crystalSpikeCluster;
+
+            var verts = new List<Vector3>(160);
+            var uvs = new List<Vector2>(160);
+            var tris = new List<int>(320);
+
+            for (int c = 0; c < 7; c++)
+            {
+                bool isCenter = (c == 0);
+                float ang = isCenter ? 0f : ((c - 1) / 6f) * Mathf.PI * 2f + 0.25f;
+                Vector3 basePos = isCenter
+                    ? Vector3.zero
+                    : new Vector3(Mathf.Cos(ang) * 0.48f, 0f, Mathf.Sin(ang) * 0.48f);
+                Vector3 axis = isCenter
+                    ? Vector3.up
+                    : (Vector3.up * 1.15f + new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)) * 0.58f).normalized;
+                float height = isCenter ? 1.28f : (c % 2 == 0 ? 0.96f : 0.78f);
+                float width = isCenter ? 0.22f : 0.16f;
+
+                Quaternion rot = Quaternion.FromToRotation(Vector3.up, axis);
+                int b = verts.Count;
+                const int sides = 5;
+                for (int ring = 0; ring < 2; ring++)
+                {
+                    float y = ring == 0 ? 0f : height * 0.68f;
+                    float r = ring == 0 ? width * 0.85f : width;
+                    for (int s = 0; s <= sides; s++)
+                    {
+                        float u = (float)s / sides;
+                        float a = u * Mathf.PI * 2f;
+                        verts.Add(basePos + rot * new Vector3(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r));
+                        uvs.Add(new Vector2(u, ring * 0.68f));
+                    }
+                }
+
+                int tipIdx = verts.Count;
+                verts.Add(basePos + rot * new Vector3(0f, height, 0f));
+                uvs.Add(new Vector2(0.5f, 1f));
+
+                int stride = sides + 1;
+                for (int s = 0; s < sides; s++)
+                {
+                    int r0 = b + s;
+                    int r1 = b + stride + s;
+                    tris.Add(r0);
+                    tris.Add(r1);
+                    tris.Add(r1 + 1);
+                    tris.Add(r0);
+                    tris.Add(r1 + 1);
+                    tris.Add(r0 + 1);
+
+                    tris.Add(r1);
+                    tris.Add(tipIdx);
+                    tris.Add(r1 + 1);
+                }
+            }
+
+            _crystalSpikeCluster = BuildMesh("VfxCrystalSpikeCluster3D", verts.ToArray(), uvs.ToArray(), tris.ToArray());
+            return _crystalSpikeCluster;
         }
 
         public static Texture2D GetSparkSpriteTexture()

@@ -63,6 +63,7 @@ namespace RedHoodSurvivor
         public float AwakeningTimeRemaining { get; private set; }
         public float AwakeningDuration = 10f;
         public bool BossSpawned { get; private set; }
+        public bool BossIsAlpha { get; private set; }
         public float BossHpRatio { get; private set; }
         public string ActiveBossName { get; private set; } = "";
         public ChestRewardResult LastChestReward { get; private set; }
@@ -137,6 +138,7 @@ namespace RedHoodSurvivor
             IsAwakened = false;
             AwakeningTimeRemaining = 0f;
             BossSpawned = false;
+            BossIsAlpha = false;
             BossHpRatio = 0f;
             ActiveBossName = "";
             LastChestReward = null;
@@ -505,9 +507,10 @@ namespace RedHoodSurvivor
             }
         }
 
-        public void SetBossStatus(bool active, string bossName, float hpRatio)
+        public void SetBossStatus(bool active, string bossName, float hpRatio, bool isAlpha = false)
         {
             BossSpawned = active;
+            BossIsAlpha = active && isAlpha;
             ActiveBossName = bossName ?? "";
             BossHpRatio = Mathf.Clamp01(hpRatio);
         }

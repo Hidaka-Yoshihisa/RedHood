@@ -21,6 +21,27 @@ namespace RedHoodSurvivor
         TwinFangMidBoss
     }
 
+    public struct BipedBoneBind
+    {
+        public Transform Transform;
+        public Quaternion BindLocalRot;
+        public Vector3 PitchAxisLocal; // world Right (+X)
+        public Vector3 YawAxisLocal;   // world Up (+Y)
+        public Vector3 RollAxisLocal;  // world Forward (+Z)
+
+        public bool IsValid => Transform != null;
+
+        public void SetAngles(float pitchDeg, float yawDeg, float rollDeg)
+        {
+            if (Transform == null) return;
+            Quaternion q = BindLocalRot;
+            if (Mathf.Abs(yawDeg) > 0.001f) q = Quaternion.AngleAxis(yawDeg, YawAxisLocal) * q;
+            if (Mathf.Abs(pitchDeg) > 0.001f) q = Quaternion.AngleAxis(pitchDeg, PitchAxisLocal) * q;
+            if (Mathf.Abs(rollDeg) > 0.001f) q = Quaternion.AngleAxis(rollDeg, RollAxisLocal) * q;
+            Transform.localRotation = q;
+        }
+    }
+
     public sealed class WolfRig
     {
         public Transform BodyPivot;
@@ -29,6 +50,29 @@ namespace RedHoodSurvivor
         public Transform[] Legs;
         public Transform TelegraphLine;
         public Renderer[] BodyRenderers;
+
+        // Dedicated 3D Meshy Bipedal Boss model rig extensions
+        public bool UsesBipedModel;
+        public float BasePivotScale = 1f;
+        public float BasePivotY;
+        public Transform ModelRoot;
+        public Vector3 HipsBindLocalPos;
+        public BipedBoneBind Hips;
+        public BipedBoneBind Spine;
+        public BipedBoneBind Spine01;
+        public BipedBoneBind Spine02;
+        public BipedBoneBind Neck;
+        public BipedBoneBind HeadBone;
+        public BipedBoneBind LeftUpLeg;
+        public BipedBoneBind LeftLeg;
+        public BipedBoneBind RightUpLeg;
+        public BipedBoneBind RightLeg;
+        public BipedBoneBind LeftShoulder;
+        public BipedBoneBind LeftArm;
+        public BipedBoneBind LeftForeArm;
+        public BipedBoneBind RightShoulder;
+        public BipedBoneBind RightArm;
+        public BipedBoneBind RightForeArm;
     }
 
     /// <summary>
@@ -65,6 +109,8 @@ namespace RedHoodSurvivor
         private static Material _reaperCoatMat;
         private static Material _reaperBladeMat;
         private static Material _timberWoodMat;
+        private static readonly System.Collections.Generic.Dictionary<WolfKind, Material> _bossModelMats =
+            new System.Collections.Generic.Dictionary<WolfKind, Material>(4);
 
         static void EnsureMaterials()
         {
@@ -124,8 +170,16 @@ namespace RedHoodSurvivor
         public static WolfRig BuildVisual(Transform parent, WolfKind kind)
         {
             EnsureMaterials();
+
+            if (TryBuildBipedBossVisual(parent, kind, out WolfRig bossRig))
+            {
+                return bossRig;
+            }
+
             var rig = new WolfRig();
             float scale = GetScaleForKind(kind);
+            rig.BasePivotScale = scale;
+            rig.BasePivotY = 0.45f * scale;
 
             Material coatMat = kind switch
             {
@@ -279,6 +333,166 @@ namespace RedHoodSurvivor
 
             rig.BodyRenderers = new[] { torsoGo.GetComponent<Renderer>(), skullGo.GetComponent<Renderer>() };
             return rig;
+        }
+
+        static bool TryBuildBipedBossVisual(Transform parent, WolfKind kind, out WolfRig rig)
+        {
+            rig = null;
+            string modelName;
+            float modelScale;
+            float groundLiftRaw;
+            float zCenterOffset;
+            float outlineW;
+
+            switch (kind)
+            {
+                case WolfKind.LumberBruteMidBoss:
+                    modelName = "Boss_LumberBrute";
+                    modelScale = 1.52f;    // ~3.28m tall heavy juggernaut
+                    groundLiftRaw = 0.19f; // minY = -0.19
+                    zCenterOffset = -0.02f;
+                    outlineW = 0.36f;
+                    break;
+                case WolfKind.GrannyMidBoss:
+                    modelName = "Boss_GrannyWolf";
+                    modelScale = 1.36f;    // ~3.05m tall towering granny wolf
+                    groundLiftRaw = 0.23f; // minY = -0.23
+                    zCenterOffset = -0.22f; // hipsZ = 0.269
+                    outlineW = 0.34f;
+                    break;
+                case WolfKind.TwinFangMidBoss:
+                    modelName = "Boss_TwinFang";
+                    modelScale = 1.28f;    // ~2.58m tall agile assassin wolf
+                    groundLiftRaw = 0.09f; // minY = -0.09
+                    zCenterOffset = -0.05f;
+                    outlineW = 0.34f;
+                    break;
+                case WolfKind.AlphaBoss:
+                    modelName = "Boss_AlphaKing";
+                    modelScale = 1.94f;    // ~4.05m tall colossal Werewolf King
+                    groundLiftRaw = 0.15f; // minY = -0.15
+                    zCenterOffset = -0.04f;
+                    outlineW = 0.40f;
+                    break;
+                default:
+                    return false;
+            }
+
+            GameObject prefab = Resources.Load<GameObject>("Models/Bosses/" + modelName);
+            if (prefab == null) return false;
+
+            if (!_bossModelMats.TryGetValue(kind, out Material bossMat) || bossMat == null)
+            {
+                Texture2D albedo = Resources.Load<Texture2D>("Models/Bosses/" + modelName + "_Albedo");
+                bossMat = albedo != null
+                    ? ToonMaterialFactory.CreateToonTextured(Color.white, albedo, outlineW, 0.22f)
+                    : ToonMaterialFactory.CreateToon(Palette.BossPrimary, outlineW, 0.22f);
+                if (bossMat != null)
+                {
+                    bossMat.SetColor("_ShadowTint", new Color(0.36f, 0.32f, 0.42f, 1f));
+                }
+                _bossModelMats[kind] = bossMat;
+            }
+
+            rig = new WolfRig
+            {
+                UsesBipedModel = true,
+                BasePivotScale = modelScale,
+                BasePivotY = groundLiftRaw * modelScale
+            };
+
+            var bodyPivot = new GameObject("BossBodyPivot").transform;
+            bodyPivot.SetParent(parent, false);
+            bodyPivot.localPosition = new Vector3(0f, rig.BasePivotY, 0f);
+            bodyPivot.localRotation = Quaternion.identity;
+            bodyPivot.localScale = Vector3.one * modelScale;
+            rig.BodyPivot = bodyPivot;
+
+            var modelGo = Object.Instantiate(prefab, bodyPivot, false);
+            modelGo.name = modelName + "_Model";
+            modelGo.transform.localPosition = new Vector3(0f, 0f, zCenterOffset);
+            modelGo.transform.localRotation = Quaternion.identity;
+            modelGo.transform.localScale = Vector3.one;
+            rig.ModelRoot = modelGo.transform;
+
+            var rendList = new System.Collections.Generic.List<Renderer>(4);
+            foreach (var r in modelGo.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r is SkinnedMeshRenderer smr)
+                {
+                    smr.updateWhenOffscreen = true;
+                }
+                int slotCount = Mathf.Max(1, r.sharedMaterials.Length);
+                Material[] mats = new Material[slotCount];
+                for (int i = 0; i < slotCount; i++) mats[i] = bossMat;
+                r.sharedMaterials = mats;
+                rendList.Add(r);
+            }
+            rig.BodyRenderers = rendList.ToArray();
+
+            // Cache coordinate-independent SmartRigArmature bones relative to parent (+X Right, +Y Up, +Z Forward)
+            rig.Hips = CaptureBone(bodyPivot, FindChildIgnoreCase(modelGo.transform, "Hips"));
+            if (rig.Hips.IsValid) rig.HipsBindLocalPos = rig.Hips.Transform.localPosition;
+            rig.Spine = CaptureBone(bodyPivot, FindChildIgnoreCase(modelGo.transform, "Spine"));
+            rig.Spine01 = CaptureBone(bodyPivot, FindChildIgnoreCase(modelGo.transform, "Spine01"));
+            rig.Spine02 = CaptureBone(bodyPivot, FindChildIgnoreCase(modelGo.transform, "Spine02"));
+            rig.Neck = CaptureBone(bodyPivot, FindChildIgnoreCase(modelGo.transform, "neck"));
+            rig.HeadBone = CaptureBone(bodyPivot, FindChildIgnoreCase(modelGo.transform, "Head"));
+            rig.Head = rig.HeadBone.Transform;
+
+            rig.LeftUpLeg = CaptureBone(bodyPivot, FindChildIgnoreCase(modelGo.transform, "LeftUpLeg"));
+            rig.LeftLeg = CaptureBone(bodyPivot, FindChildIgnoreCase(modelGo.transform, "LeftLeg"));
+            rig.RightUpLeg = CaptureBone(bodyPivot, FindChildIgnoreCase(modelGo.transform, "RightUpLeg"));
+            rig.RightLeg = CaptureBone(bodyPivot, FindChildIgnoreCase(modelGo.transform, "RightLeg"));
+
+            rig.LeftShoulder = CaptureBone(bodyPivot, FindChildIgnoreCase(modelGo.transform, "LeftShoulder"));
+            rig.LeftArm = CaptureBone(bodyPivot, FindChildIgnoreCase(modelGo.transform, "LeftArm"));
+            rig.LeftForeArm = CaptureBone(bodyPivot, FindChildIgnoreCase(modelGo.transform, "LeftForeArm"));
+            rig.RightShoulder = CaptureBone(bodyPivot, FindChildIgnoreCase(modelGo.transform, "RightShoulder"));
+            rig.RightArm = CaptureBone(bodyPivot, FindChildIgnoreCase(modelGo.transform, "RightArm"));
+            rig.RightForeArm = CaptureBone(bodyPivot, FindChildIgnoreCase(modelGo.transform, "RightForeArm"));
+
+            // Telegraph lane on ground (Y = 0.04)
+            float scale = GetScaleForKind(kind);
+            var teleGo = new GameObject("TelegraphLine");
+            teleGo.transform.SetParent(parent, false);
+            teleGo.transform.localPosition = new Vector3(0f, 0.04f, 4.5f);
+            teleGo.transform.localScale = new Vector3(0.65f * scale, 1f, 9f);
+            var teleFilter = teleGo.AddComponent<MeshFilter>();
+            teleFilter.sharedMesh = ProceduralVfxMeshes.GetTelegraphQuad();
+            var teleRend = teleGo.AddComponent<MeshRenderer>();
+            teleRend.sharedMaterial = _telegraphMat;
+            teleRend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            teleRend.receiveShadows = false;
+            teleGo.SetActive(false);
+            rig.TelegraphLine = teleGo.transform;
+
+            return true;
+        }
+
+        static Transform FindChildIgnoreCase(Transform root, string targetName)
+        {
+            if (root == null) return null;
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (string.Equals(t.name, targetName, System.StringComparison.OrdinalIgnoreCase))
+                {
+                    return t;
+                }
+            }
+            return null;
+        }
+
+        static BipedBoneBind CaptureBone(Transform refRoot, Transform bone)
+        {
+            var bind = new BipedBoneBind { Transform = bone };
+            if (bone == null || refRoot == null) return bind;
+            bind.BindLocalRot = bone.localRotation;
+            Transform p = bone.parent != null ? bone.parent : refRoot;
+            bind.PitchAxisLocal = p.InverseTransformDirection(refRoot.right).normalized;
+            bind.YawAxisLocal = p.InverseTransformDirection(refRoot.up).normalized;
+            bind.RollAxisLocal = p.InverseTransformDirection(refRoot.forward).normalized;
+            return bind;
         }
 
         static GameObject CreateMeshPart(string name, Mesh mesh, Transform parent, Vector3 localPos, Vector3 localEuler, Vector3 localScale, Material mat)
