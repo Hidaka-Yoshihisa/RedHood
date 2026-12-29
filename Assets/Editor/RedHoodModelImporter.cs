@@ -10,6 +10,7 @@ namespace RedHoodSurvivor.Editor
     public class RedHoodModelImporter : AssetPostprocessor
     {
         private const string BossModelsDir = "Assets/Resources/Models/Bosses/";
+        private const string MobModelsDir = "Assets/Resources/Models/Mobs/";
         private const string MixamoFbxPath = "Assets/Resources/Models/RedHood_Mixamo.fbx";
         private const string MixamoAlbedoPrefix = "Assets/Resources/Models/RedHood_Mixamo_Albedo";
         private const string LegacyFbxPath = "Assets/Resources/Models/RedHood_Rossi.fbx";
@@ -43,7 +44,25 @@ namespace RedHoodSurvivor.Editor
                 return;
             }
 
-            if (assetPath.StartsWith(BossModelsDir) && assetPath.EndsWith(".fbx", System.StringComparison.OrdinalIgnoreCase))
+            if (assetPath.StartsWith(MobModelsDir, System.StringComparison.OrdinalIgnoreCase) && assetPath.EndsWith(".fbx", System.StringComparison.OrdinalIgnoreCase))
+            {
+                var importer = (ModelImporter)assetImporter;
+                importer.globalScale = 1.0f;
+                importer.useFileScale = true;
+                importer.importBlendShapes = false;
+                importer.importAnimation = false;
+                importer.importCameras = false;
+                importer.importLights = false;
+                importer.animationType = ModelImporterAnimationType.None;
+                importer.avatarSetup = ModelImporterAvatarSetup.NoAvatar;
+                importer.isReadable = false;
+                importer.importNormals = ModelImporterNormals.Import;
+                importer.meshCompression = ModelImporterMeshCompression.Off;
+                importer.materialImportMode = ModelImporterMaterialImportMode.None;
+                return;
+            }
+
+            if (assetPath.StartsWith(BossModelsDir, System.StringComparison.OrdinalIgnoreCase) && assetPath.EndsWith(".fbx", System.StringComparison.OrdinalIgnoreCase))
             {
                 var importer = (ModelImporter)assetImporter;
                 importer.globalScale = 1.0f;
@@ -116,6 +135,18 @@ namespace RedHoodSurvivor.Editor
                 nImporter.mipmapEnabled = true;
                 nImporter.maxTextureSize = 2048;
                 nImporter.wrapMode = TextureWrapMode.Clamp;
+                return;
+            }
+
+            if (assetPath.StartsWith(MobModelsDir, System.StringComparison.OrdinalIgnoreCase) && assetPath.EndsWith("_Albedo.png", System.StringComparison.OrdinalIgnoreCase))
+            {
+                var mImporter = (TextureImporter)assetImporter;
+                mImporter.textureType = TextureImporterType.Default;
+                mImporter.sRGBTexture = true;
+                mImporter.mipmapEnabled = true;
+                mImporter.maxTextureSize = 1024;
+                mImporter.textureCompression = TextureImporterCompression.Compressed;
+                mImporter.wrapMode = TextureWrapMode.Clamp;
                 return;
             }
 

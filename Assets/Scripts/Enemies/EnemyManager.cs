@@ -35,15 +35,43 @@ namespace RedHoodSurvivor
         private int _endlessAlphaCount;
         private WolfEntity _activeBoss;
 
-        // Stage gimmicks (Stage 2 Frost Nova / Stage 3 Blood Moon Sigil)
-        private float _gimmickCooldown = 12f;
+        // Stage gimmicks (Forest Fairy Lantern & Gale / Frost Nova & Blizzard Icicles / Ruins Blood Sigil, Lightning & Brazier Cross-Flame)
+        private float _gimmickCooldown = 11f;
+        private float _secondaryGimmickCooldown = 17f;
+        private float _fairyBuffTimer;
+        private float _galeWindTimer;
+        private Vector3 _galeWindDir;
+        private float _windVfxTimer;
         private bool _frostTelegraphActive;
         private float _frostTelegraphTimer;
         private Vector3 _frostCenter;
+        private float _blizzardTimer;
+        private Vector3 _blizzardDir;
         private bool _sigilActive;
         private float _sigilTimer;
         private float _sigilPulseTimer;
         private Vector3 _sigilCenter;
+        private int _ruinsHazardCycle;
+
+        private static readonly Vector3[] ForestLanternAnchors =
+        {
+            new Vector3(9f, 0f, 8f),
+            new Vector3(-11f, 0f, 9f),
+            new Vector3(10f, 0f, -10f),
+            new Vector3(-9f, 0f, -9f),
+            new Vector3(0f, 0f, 16f),
+            new Vector3(0f, 0f, -16f)
+        };
+
+        private static readonly Vector3[] RuinsBrazierAnchors =
+        {
+            new Vector3(10.5f, 0f, 8.5f),
+            new Vector3(-10.5f, 0f, 8.5f),
+            new Vector3(10.5f, 0f, -8.5f),
+            new Vector3(-10.5f, 0f, -8.5f),
+            new Vector3(0f, 0f, 16.5f),
+            new Vector3(0f, 0f, -16.5f)
+        };
 
         private static readonly System.Comparison<WolfEntity> CompareWolfX =
             (a, b) => a.transform.position.x.CompareTo(b.transform.position.x);
@@ -86,6 +114,8 @@ namespace RedHoodSurvivor
                 defaultCapacity: 96,
                 maxSize: 360
             );
+
+            EnemyAttackManager.EnsureInstance(transform);
         }
 
         void Start()
@@ -116,12 +146,35 @@ namespace RedHoodSurvivor
             _nextEndlessAlphaTime = 180f;
             _endlessMidBossIndex = 0;
             _endlessAlphaCount = 0;
-            _gimmickCooldown = 12f;
+            _gimmickCooldown = 11f;
+            _secondaryGimmickCooldown = 16f;
+            _fairyBuffTimer = 0f;
+            _galeWindTimer = 0f;
+            _windVfxTimer = 0f;
             _frostTelegraphActive = false;
             _frostTelegraphTimer = 0f;
+            _blizzardTimer = 0f;
             _sigilActive = false;
             _sigilTimer = 0f;
             _sigilPulseTimer = 0f;
+            _ruinsHazardCycle = 0;
+            if (_player != null) _player.SetExternalWindPush(Vector3.zero);
+            EnemyAttackManager.Instance?.ResetAll();
+        }
+
+        public void NotifyFairyLanternActivated(float duration)
+        {
+            _fairyBuffTimer = Mathf.Max(_fairyBuffTimer, duration);
+        }
+
+        public static WolfKind GetStageFinalBossKind(StageId stage)
+        {
+            return stage switch
+            {
+                StageId.SilverFrostGorge => WolfKind.GlacialEmperorBoss,
+                StageId.CrimsonCastleRuins => WolfKind.BloodMoonKingBoss,
+                _ => WolfKind.AlphaBoss
+            };
         }
 
         void Update()
@@ -226,7 +279,8 @@ namespace RedHoodSurvivor
                     _endlessAlphaCount++;
                     _nextEndlessAlphaTime += targetSecs;
                     float alphaHp = 1.45f * ComputeBossBuildHpMultiplier() * diff.EnemyHpMult * stageMeta.EnemyHpMult * loopHpBoost;
-                    _activeBoss = SpawnWolf(WolfKind.AlphaBoss, alphaHp, speedMult, dmgMult);
+                    WolfKind alphaKind = GetStageFinalBossKind(loop.ActiveStage);
+                    _activeBoss = SpawnWolf(alphaKind, alphaHp, speedMult, dmgMult);
                     if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayWolfHowl();
                     if (FeelAndVfxManager.Instance != null)
                     {
@@ -249,19 +303,25 @@ namespace RedHoodSurvivor
                 {
                     _alphaBossSpawned = true;
                     float alphaHp = 1.45f * ComputeBossBuildHpMultiplier() * diff.EnemyHpMult * stageMeta.EnemyHpMult;
-                    _activeBoss = SpawnWolf(WolfKind.AlphaBoss, alphaHp, speedMult, dmgMult);
+                    WolfKind alphaKind = GetStageFinalBossKind(loop.ActiveStage);
+                    _activeBoss = SpawnWolf(alphaKind, alphaHp, speedMult, dmgMult);
                     if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayWolfHowl();
                     if (FeelAndVfxManager.Instance != null)
                     {
-                        string bossMsg = crimsonHard
-                            ? L10n.Get("boss.alpha_spawn_hard", "紅月の大魔王ウルフ出現！")
-                            : L10n.Get("boss.alpha_spawn_normal", "満月の大ボス出現！");
+                        string bossMsg = alphaKind switch
+                        {
+                            WolfKind.GlacialEmperorBoss => L10n.Get("boss.glacial_spawn", "絶対零度の氷帝・グレイシャルウルフ出現！"),
+                            WolfKind.BloodMoonKingBoss => L10n.Get("boss.bloodking_spawn", "紅月の魔王・ブラッドムーンキング出現！"),
+                            _ => crimsonHard
+                                ? L10n.Get("boss.alpha_spawn_hard", "紅月の大魔王ウルフ出現！")
+                                : L10n.Get("boss.alpha_spawn_normal", "満月の森王・ビッグバッドウルフ出現！")
+                        };
                         FeelAndVfxManager.Instance.SpawnFloatingText(_player.transform.position + Vector3.up * 2.4f, bossMsg, Palette.AccentAura, 1.5f);
                     }
                 }
             }
 
-            if (_activeBoss == null || _activeBoss.IsDead || (_alphaBossSpawned && _activeBoss.Kind != WolfKind.AlphaBoss))
+            if (_activeBoss == null || _activeBoss.IsDead || (_alphaBossSpawned && !_activeBoss.IsAlphaTierBoss))
             {
                 _activeBoss = FindBestActiveBoss();
             }
@@ -270,13 +330,37 @@ namespace RedHoodSurvivor
             {
                 string title;
                 float hpRatio;
-                if (_activeBoss.Kind == WolfKind.AlphaBoss)
+                if (_activeBoss.Kind == WolfKind.GlacialEmperorBoss)
+                {
+                    title = loop.IsEndlessMode
+                        ? L10n.Format("boss.name_glacial_endless", "絶対零度の氷帝・グレイシャルウルフ (LOOP {0})", Mathf.Max(1, _endlessAlphaCount))
+                        : L10n.Get("boss.name_glacial", "絶対零度の氷帝・グレイシャルウルフ");
+                    hpRatio = _activeBoss.CurrentHp / _activeBoss.MaxHp;
+                }
+                else if (_activeBoss.Kind == WolfKind.BloodMoonKingBoss)
+                {
+                    title = loop.IsEndlessMode
+                        ? L10n.Format("boss.name_bloodking_endless", "紅月の魔王・ブラッドムーンキング (LOOP {0})", Mathf.Max(1, _endlessAlphaCount))
+                        : L10n.Get("boss.name_bloodking", "紅月の魔王・ブラッドムーンキング");
+                    hpRatio = _activeBoss.CurrentHp / _activeBoss.MaxHp;
+                }
+                else if (_activeBoss.Kind == WolfKind.AlphaBoss)
                 {
                     title = loop.IsEndlessMode
                         ? L10n.Format("boss.name_alpha_endless", "修羅の覇王・ビッグバッドウルフ (LOOP {0})", Mathf.Max(1, _endlessAlphaCount))
                         : (loop.ActiveDifficulty == DifficultyMode.CrimsonMoonHard
                             ? L10n.Get("boss.name_alpha_hard", "紅月の覇王・ビッグバッドウルフ")
-                            : L10n.Get("boss.name_alpha_normal", "暴風のビッグ・バッド・ウルフ"));
+                            : L10n.Get("boss.name_alpha_normal", "満月の森王・ビッグバッドウルフ"));
+                    hpRatio = _activeBoss.CurrentHp / _activeBoss.MaxHp;
+                }
+                else if (_activeBoss.Kind == WolfKind.FrostQueenMidBoss)
+                {
+                    title = L10n.Get("boss.name_frostqueen", "氷嵐の白銀女王・フェンリル");
+                    hpRatio = _activeBoss.CurrentHp / _activeBoss.MaxHp;
+                }
+                else if (_activeBoss.Kind == WolfKind.CrimsonKnightMidBoss)
+                {
+                    title = L10n.Get("boss.name_crimsonknight", "紅蓮の処刑騎士団長・ブラッドファング");
                     hpRatio = _activeBoss.CurrentHp / _activeBoss.MaxHp;
                 }
                 else if (_activeBoss.Kind == WolfKind.LumberBruteMidBoss)
@@ -294,7 +378,7 @@ namespace RedHoodSurvivor
                     title = L10n.Get("boss.name_granny", "おばあちゃん変装オオカミ");
                     hpRatio = _activeBoss.CurrentHp / _activeBoss.MaxHp;
                 }
-                loop.SetBossStatus(true, title, hpRatio, _activeBoss.Kind == WolfKind.AlphaBoss);
+                loop.SetBossStatus(true, title, hpRatio, _activeBoss.IsAlphaTierBoss);
             }
             else
             {
@@ -428,21 +512,42 @@ namespace RedHoodSurvivor
 
         void SpawnMidBossByIndex(int stageIndex, float bossHp, float speedMult, float dmgMult)
         {
+            StageId stage = GameLoop.Instance != null ? GameLoop.Instance.ActiveStage : StageId.FullMoonForest;
             string spawnBanner;
-            if (stageIndex == 0)
+
+            if (stage == StageId.SilverFrostGorge)
             {
-                _activeBoss = SpawnWolf(WolfKind.LumberBruteMidBoss, bossHp, speedMult, dmgMult);
-                spawnBanner = L10n.Get("boss.lumber_spawn", "木こり鎧の暴走巨狼出現！");
+                // Stage 2 Exclusive Mid-Boss roster: Frost Queen Fenrir!
+                _activeBoss = SpawnWolf(WolfKind.FrostQueenMidBoss, bossHp, speedMult, dmgMult);
+                spawnBanner = L10n.Get("boss.frostqueen_spawn", "氷嵐の白銀女王・フェンリル出現！");
             }
-            else if (stageIndex == 1)
+            else if (stage == StageId.CrimsonCastleRuins)
             {
-                _activeBoss = SpawnWolf(WolfKind.GrannyMidBoss, bossHp, speedMult, dmgMult);
-                spawnBanner = L10n.Get("boss.granny_spawn", "おばあちゃん変装オオカミ出現！");
+                // Stage 3 Exclusive Mid-Boss roster: TwinFang (45s) & Crimson Executioner Knight (90s / 135s)!
+                if (stageIndex == 0)
+                {
+                    _activeBoss = SpawnTwinFangPair(bossHp, speedMult, dmgMult);
+                    spawnBanner = L10n.Get("boss.twinfang_spawn", "双影の紅狼・ツインファング出現！");
+                }
+                else
+                {
+                    _activeBoss = SpawnWolf(WolfKind.CrimsonKnightMidBoss, bossHp, speedMult, dmgMult);
+                    spawnBanner = L10n.Get("boss.crimsonknight_spawn", "紅蓮の処刑騎士団長・ブラッドファング出現！");
+                }
             }
             else
             {
-                _activeBoss = SpawnTwinFangPair(bossHp, speedMult, dmgMult);
-                spawnBanner = L10n.Get("boss.twinfang_spawn", "双影の紅狼・ツインファング出現！");
+                // Stage 1 Exclusive Mid-Boss roster: Lumberjack Juggernaut & Granny Wolf!
+                if (stageIndex % 2 == 0)
+                {
+                    _activeBoss = SpawnWolf(WolfKind.LumberBruteMidBoss, bossHp, speedMult, dmgMult);
+                    spawnBanner = L10n.Get("boss.lumber_spawn", "木こり鎧の暴走巨狼出現！");
+                }
+                else
+                {
+                    _activeBoss = SpawnWolf(WolfKind.GrannyMidBoss, bossHp, speedMult, dmgMult);
+                    spawnBanner = L10n.Get("boss.granny_spawn", "おばあちゃん変装オオカミ出現！");
+                }
             }
 
             if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayWolfHowl();
@@ -452,17 +557,133 @@ namespace RedHoodSurvivor
             }
         }
 
+        public void SpawnBossMinionWave(WolfKind bossKind, Vector3 bossPos)
+        {
+            var loop = GameLoop.Instance;
+            var diff = MetaProgressionDatabase.GetDifficulty(loop != null ? loop.ActiveDifficulty : DifficultyMode.Normal);
+            var stageMeta = MetaProgressionDatabase.GetStage(loop != null ? loop.ActiveStage : StageId.FullMoonForest);
+            float hpScale = 1.6f * diff.EnemyHpMult * stageMeta.EnemyHpMult;
+            float speedMult = diff.EnemySpeedMult * stageMeta.EnemySpeedMult;
+            float dmgMult = diff.EnemyDamageMult;
+
+            WolfKind minionKind = bossKind switch
+            {
+                WolfKind.GlacialEmperorBoss => WolfKind.IceMirrorWolf,
+                WolfKind.BloodMoonKingBoss => WolfKind.DreadKnightWolf,
+                _ => WolfKind.BrambleStalker
+            };
+
+            float limit = _player != null ? _player.ArenaRadius - 1.0f : 27f;
+            for (int i = 0; i < 3; i++)
+            {
+                if (_activeWolves.Count >= 335) break;
+                float ang = (i * 120f + UnityEngine.Random.Range(-20f, 20f)) * Mathf.Deg2Rad;
+                Vector3 pos = bossPos + new Vector3(Mathf.Cos(ang) * 3.0f, 0f, Mathf.Sin(ang) * 3.0f);
+                if (pos.sqrMagnitude > limit * limit) pos = pos.normalized * limit;
+                pos.y = 0f;
+
+                var w = _wolfPool.Get();
+                w.transform.position = pos;
+                w.Initialize(minionKind, hpScale, speedMult, dmgMult, OnWolfKilled);
+                _activeWolves.Add(w);
+            }
+        }
+
         void TickStageGimmick(float dt, GameLoop loop, float hpScale)
         {
+            var atkMgr = EnemyAttackManager.Instance;
+
             if (loop.ActiveStage == StageId.FullMoonForest)
             {
-                loop.SetStageBuff(1f, 1f);
+                if (_fairyBuffTimer > 0f) _fairyBuffTimer -= dt;
+                if (_galeWindTimer > 0f)
+                {
+                    _galeWindTimer -= dt;
+                    if (_player != null) _player.SetExternalWindPush(_galeWindDir * 1.45f);
+                    _windVfxTimer -= dt;
+                    if (_windVfxTimer <= 0f && FeelAndVfxManager.Instance != null && _player != null)
+                    {
+                        _windVfxTimer = 0.35f;
+                        FeelAndVfxManager.Instance.PlayTurbulentRibbonSwirl(_player.transform.position + Vector3.up * 0.6f, Palette.AccentWind, Palette.AccentHeal, 4, 2.2f, 1.15f, 1.85f);
+                    }
+                }
+                else if (_player != null)
+                {
+                    _player.SetExternalWindPush(Vector3.zero);
+                }
+
+                float moveMult = (1f + (_fairyBuffTimer > 0f ? 0.26f : 0f) + (_galeWindTimer > 0f ? 0.14f : 0f));
+                float mikiriMult = _fairyBuffTimer > 0f ? 1.40f : 1f;
+                float cdMult = _galeWindTimer > 0f ? 0.86f : 1f;
+                float spiritMult = _fairyBuffTimer > 0f ? 1.20f : 1f;
+                loop.SetStageBuff(1f, spiritMult, moveMult, mikiriMult, cdMult);
+
+                // Gimmick 1: Fairy Lantern Blessing Ring
+                _gimmickCooldown -= dt;
+                if (_gimmickCooldown <= 0f && atkMgr != null)
+                {
+                    _gimmickCooldown = 16f;
+                    Vector3 anchor = ForestLanternAnchors[UnityEngine.Random.Range(0, ForestLanternAnchors.Length)];
+                    Vector2 jitter = UnityEngine.Random.insideUnitCircle * 2.2f;
+                    atkMgr.SpawnFairyLanternRing(anchor + new Vector3(jitter.x, 0f, jitter.y), 3.1f, 10.0f);
+                }
+
+                // Gimmick 2: Full-Moon Forest Gale Tailwind
+                _secondaryGimmickCooldown -= dt;
+                if (_secondaryGimmickCooldown <= 0f && _player != null)
+                {
+                    _secondaryGimmickCooldown = 25f;
+                    _galeWindTimer = 6.0f;
+                    float ang = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+                    _galeWindDir = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
+                    if (FeelAndVfxManager.Instance != null)
+                    {
+                        FeelAndVfxManager.Instance.SpawnFloatingText(_player.transform.position + Vector3.up * 2.1f, L10n.Get("vfx.forest_gale", "満月の追い風！ 連撃＆移動スピード上昇！"), Palette.AccentWind, 1.18f);
+                    }
+                }
                 return;
             }
 
             if (loop.ActiveStage == StageId.SilverFrostGorge)
             {
                 loop.SetStageBuff(1f, 1f);
+
+                // Blizzard crosswind + falling icicles
+                if (_blizzardTimer > 0f)
+                {
+                    _blizzardTimer -= dt;
+                    if (_player != null) _player.SetExternalWindPush(_blizzardDir * 1.55f);
+                    _windVfxTimer -= dt;
+                    if (_windVfxTimer <= 0f && FeelAndVfxManager.Instance != null && _player != null)
+                    {
+                        _windVfxTimer = 0.32f;
+                        FeelAndVfxManager.Instance.PlayImpactSmoke(_player.transform.position + Vector3.up * 0.5f, Palette.FrostCrystal, 5, 3.2f, 1.1f);
+                    }
+                }
+                else if (_player != null)
+                {
+                    _player.SetExternalWindPush(Vector3.zero);
+                }
+
+                _secondaryGimmickCooldown -= dt;
+                if (_secondaryGimmickCooldown <= 0f && _player != null && atkMgr != null)
+                {
+                    _secondaryGimmickCooldown = 19f;
+                    _blizzardTimer = 4.8f;
+                    float ang = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+                    _blizzardDir = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
+                    if (FeelAndVfxManager.Instance != null)
+                    {
+                        FeelAndVfxManager.Instance.SpawnFloatingText(_player.transform.position + Vector3.up * 2.1f, L10n.Get("vfx.blizzard_icicle", "猛吹雪＆落下つらら注意！（砕氷跡で高速移動）"), Palette.FrostCrystal, 1.18f);
+                    }
+                    float wolfDmg = 135f * Mathf.Max(1f, hpScale * 0.7f);
+                    for (int i = 0; i < 3; i++)
+                    {
+                        Vector2 off = UnityEngine.Random.insideUnitCircle.normalized * UnityEngine.Random.Range(2.8f, 7.8f);
+                        atkMgr.SpawnIcicleFall(_player.transform.position + new Vector3(off.x, 0f, off.y), 2.6f, 1.25f + i * 0.28f, wolfDmg, 16f);
+                    }
+                }
+
                 if (_frostTelegraphActive)
                 {
                     _frostTelegraphTimer -= dt;
@@ -496,6 +717,47 @@ namespace RedHoodSurvivor
             }
             else if (loop.ActiveStage == StageId.CrimsonCastleRuins)
             {
+                if (_player != null) _player.SetExternalWindPush(Vector3.zero);
+
+                // Secondary Gimmick: Indiscriminate Blood-Moon Lightning OR Brazier Cross-Flame!
+                _secondaryGimmickCooldown -= dt;
+                if (_secondaryGimmickCooldown <= 0f && _player != null && atkMgr != null)
+                {
+                    _secondaryGimmickCooldown = 14.5f;
+                    _ruinsHazardCycle++;
+                    float wolfDmg = 185f * Mathf.Max(1f, hpScale * 0.75f);
+
+                    if (_ruinsHazardCycle % 2 == 1)
+                    {
+                        if (FeelAndVfxManager.Instance != null)
+                        {
+                            FeelAndVfxManager.Instance.SpawnFloatingText(_player.transform.position + Vector3.up * 2.1f, L10n.Get("vfx.blood_lightning", "紅月の無差別落雷！ 敵を誘導して巻き込め！"), Palette.RuinsEclipse, 1.18f);
+                        }
+                        for (int i = 0; i < 3; i++)
+                        {
+                            Vector2 off = UnityEngine.Random.insideUnitCircle.normalized * UnityEngine.Random.Range(2.4f, 7.2f);
+                            atkMgr.SpawnBloodLightningStrike(_player.transform.position + new Vector3(off.x, 0f, off.y), 2.75f, 1.20f + i * 0.25f, wolfDmg, 18f);
+                        }
+                    }
+                    else
+                    {
+                        // Pick nearest Castle Fire Brazier and erupt a Cross-Flame!
+                        Vector3 bestBrazier = RuinsBrazierAnchors[0];
+                        float bestSq = float.MaxValue;
+                        for (int b = 0; b < RuinsBrazierAnchors.Length; b++)
+                        {
+                            float sq = (RuinsBrazierAnchors[b] - _player.transform.position).sqrMagnitude;
+                            if (sq < bestSq) { bestSq = sq; bestBrazier = RuinsBrazierAnchors[b]; }
+                        }
+                        bool diag = (_ruinsHazardCycle % 4 == 0);
+                        atkMgr.SpawnBrazierCrossFlame(bestBrazier, diag, 9.5f, 1.35f, wolfDmg * 0.85f, 18f);
+                        if (FeelAndVfxManager.Instance != null)
+                        {
+                            FeelAndVfxManager.Instance.SpawnFloatingText(bestBrazier + Vector3.up * 2.2f, L10n.Get("vfx.brazier_cross", "篝火暴走！ 十字火炎放射！"), Palette.RuinsBrazierFlame, 1.18f);
+                        }
+                    }
+                }
+
                 if (_sigilActive)
                 {
                     _sigilTimer -= dt;
@@ -599,74 +861,66 @@ namespace RedHoodSurvivor
         {
             float r = UnityEngine.Random.value;
 
+            // Stage 2: Silver Frost Gorge (Exclusive: FrostHound, IceMirrorWolf, AvalancheGoliath)
             if (stage == StageId.SilverFrostGorge)
             {
-                if (progress < 0.25f)
+                if (progress < 0.24f)
                 {
-                    if (r < 0.28f) return WolfKind.FrostHound;
-                    if (r < 0.48f) return WolfKind.SwarmPup;
-                    if (r < 0.70f) return WolfKind.Lunge;
+                    if (r < 0.26f) return WolfKind.FrostHound;
+                    if (r < 0.42f) return WolfKind.IceMirrorWolf;
+                    if (r < 0.62f) return WolfKind.SwarmPup;
+                    if (r < 0.80f) return WolfKind.Lunge;
                     return WolfKind.Hungry;
                 }
-                if (r < 0.26f) return WolfKind.FrostHound;
-                if (r < 0.44f) return WolfKind.ShadowStalker;
-                if (r < 0.58f) return WolfKind.ArmoredBrute;
-                if (r < 0.70f) return WolfKind.SwarmPup;
-                if (r < 0.80f) return WolfKind.Lunge;
-                if (r < 0.88f) return WolfKind.HowlerShaman;
-                if (r < 0.94f) return WolfKind.PackBannerLeader;
-                return (progress >= 0.65f || crimsonHard) ? WolfKind.ReaperWolf : WolfKind.BomberPup;
+                if (r < 0.20f) return WolfKind.FrostHound;
+                if (r < 0.36f) return WolfKind.IceMirrorWolf;
+                if (r < 0.49f) return WolfKind.AvalancheGoliath;
+                if (r < 0.62f) return WolfKind.ShadowStalker;
+                if (r < 0.74f) return WolfKind.SwarmPup;
+                if (r < 0.84f) return WolfKind.ArmoredBrute;
+                if (r < 0.92f) return WolfKind.HowlerShaman;
+                return WolfKind.PackBannerLeader;
             }
 
+            // Stage 3: Crimson Castle Ruins (Exclusive: ReaperWolf, BloodNobleWolf, DreadKnightWolf)
             if (stage == StageId.CrimsonCastleRuins)
             {
-                if (progress < 0.22f)
+                if (progress < 0.24f)
                 {
-                    if (r < 0.24f) return WolfKind.BomberPup;
-                    if (r < 0.46f) return WolfKind.SwarmPup;
-                    if (r < 0.68f) return WolfKind.Lunge;
-                    if (r < 0.82f) return WolfKind.ShadowStalker;
-                    return WolfKind.Hungry;
+                    if (r < 0.22f) return WolfKind.BloodNobleWolf;
+                    if (r < 0.40f) return WolfKind.BomberPup;
+                    if (r < 0.60f) return WolfKind.SwarmPup;
+                    if (r < 0.78f) return WolfKind.Lunge;
+                    return WolfKind.ShadowStalker;
                 }
-                if (r < 0.18f) return WolfKind.BomberPup;
-                if (r < 0.32f) return WolfKind.HowlerShaman;
-                if (r < 0.44f) return WolfKind.PackBannerLeader;
-                if (r < 0.58f) return WolfKind.ShadowStalker;
-                if (r < 0.70f) return WolfKind.ArmoredBrute;
-                if (r < 0.80f) return WolfKind.SwarmPup;
-                if (r < 0.90f || progress >= 0.50f || crimsonHard) return WolfKind.ReaperWolf;
-                return WolfKind.FrostHound;
+                if (r < 0.18f) return WolfKind.BloodNobleWolf;
+                if (r < 0.33f) return WolfKind.DreadKnightWolf;
+                if (r < 0.48f) return WolfKind.ReaperWolf;
+                if (r < 0.62f) return WolfKind.BomberPup;
+                if (r < 0.74f) return WolfKind.ShadowStalker;
+                if (r < 0.84f) return WolfKind.HowlerShaman;
+                if (r < 0.92f) return WolfKind.PackBannerLeader;
+                return WolfKind.SwarmPup;
             }
 
-            if (progress < 0.22f)
+            // Stage 1: Full Moon Forest (Exclusive: BrambleStalker, AncientTreantWolf)
+            if (progress < 0.24f)
             {
-                if (r < 0.26f) return WolfKind.SwarmPup;
-                if (r < 0.38f) return WolfKind.BomberPup;
-                if (r < 0.56f) return WolfKind.Lunge;
+                if (r < 0.24f) return WolfKind.BrambleStalker;
+                if (r < 0.44f) return WolfKind.SwarmPup;
+                if (r < 0.56f) return WolfKind.BomberPup;
+                if (r < 0.76f) return WolfKind.Lunge;
                 return WolfKind.Hungry;
             }
-            if (progress < 0.55f)
-            {
-                if (r < 0.18f) return WolfKind.SwarmPup;
-                if (r < 0.30f) return WolfKind.BomberPup;
-                if (r < 0.46f) return WolfKind.Lunge;
-                if (r < 0.60f) return WolfKind.ShadowStalker;
-                if (r < 0.72f) return WolfKind.FrostHound;
-                if (r < 0.82f) return WolfKind.ArmoredBrute;
-                if (r < 0.88f) return WolfKind.PackBannerLeader;
-                return WolfKind.Hungry;
-            }
-
-            if (r < 0.15f) return WolfKind.SwarmPup;
-            if (r < 0.27f) return WolfKind.BomberPup;
-            if (r < 0.40f) return WolfKind.Lunge;
-            if (r < 0.53f) return WolfKind.ShadowStalker;
-            if (r < 0.66f) return WolfKind.FrostHound;
-            if (r < 0.77f) return WolfKind.ArmoredBrute;
-            if (r < 0.86f) return WolfKind.HowlerShaman;
-            if (r < 0.93f) return WolfKind.PackBannerLeader;
-            if (progress >= 0.72f || crimsonHard) return WolfKind.ReaperWolf;
-            return WolfKind.Hungry;
+            if (r < 0.18f) return WolfKind.BrambleStalker;
+            if (r < 0.31f) return WolfKind.AncientTreantWolf;
+            if (r < 0.45f) return WolfKind.SwarmPup;
+            if (r < 0.56f) return WolfKind.BomberPup;
+            if (r < 0.68f) return WolfKind.Lunge;
+            if (r < 0.79f) return WolfKind.ShadowStalker;
+            if (r < 0.88f) return WolfKind.ArmoredBrute;
+            if (r < 0.94f) return WolfKind.HowlerShaman;
+            return WolfKind.PackBannerLeader;
         }
 
         void SpawnSwarmPack(float progress, float hpScale, float speedMult, float dmgMult)
@@ -742,11 +996,19 @@ namespace RedHoodSurvivor
             int xp = wolf.XpReward;
             float deadMaxHp = wolf.MaxHp;
             WolfKind kind = wolf.Kind;
-            bool wasAlpha = kind == WolfKind.AlphaBoss;
+            bool wasAlpha = wolf.IsAlphaTierBoss;
             bool wasMidBoss = wolf.IsMidBoss;
+            bool wasFrostbitten = wolf.IsFrostbitten;
+            bool wasBleeding = wolf.IsBleeding;
+            bool isStageExclusiveElite = kind == WolfKind.AncientTreantWolf
+                                      || kind == WolfKind.AvalancheGoliath
+                                      || kind == WolfKind.DreadKnightWolf;
             bool dropsChest = kind == WolfKind.LumberBruteMidBoss
                            || kind == WolfKind.GrannyMidBoss
+                           || kind == WolfKind.FrostQueenMidBoss
+                           || kind == WolfKind.CrimsonKnightMidBoss
                            || kind == WolfKind.GoldenTreasureWolf
+                           || (isStageExclusiveElite && UnityEngine.Random.value < 0.08f)
                            || (wasAlpha && GameLoop.Instance != null && GameLoop.Instance.IsEndlessMode)
                            || (kind == WolfKind.TwinFangMidBoss && !HasLivingWolfOfKind(WolfKind.TwinFangMidBoss));
 
@@ -760,9 +1022,33 @@ namespace RedHoodSurvivor
                 FeelAndVfxManager.Instance.PlayEnemyDeathPop(deathPos, Palette.WolfSecondary, isGolden, isBoss);
             }
 
+            var combat = AutoAttackController.ActiveInstance;
+            if (combat != null)
+            {
+                if (wasFrostbitten && combat.HasRelic(RelicKind.RelicFrostHeart))
+                {
+                    combat.TriggerFrostHeartShatter(deathPos);
+                }
+                if (wasBleeding && combat.HasRelic(RelicKind.RelicCursedBlade))
+                {
+                    combat.TriggerCursedBloodBurst(deathPos);
+                }
+            }
+
             if (kind == WolfKind.BomberPup)
             {
                 TriggerBomberPupExplosion(deathPos, deadMaxHp);
+            }
+            else if (kind == WolfKind.BrambleStalker)
+            {
+                if (EnemyAttackManager.Instance != null)
+                {
+                    EnemyAttackManager.Instance.SpawnPoisonMireField(deathPos, 1.85f, 2.8f);
+                }
+                if (FeelAndVfxManager.Instance != null)
+                {
+                    FeelAndVfxManager.Instance.PlayBurst(deathPos + Vector3.up * 0.4f, Palette.AccentHeal, 8, 1.0f, 0.9f, 1.8f);
+                }
             }
             else if (kind == WolfKind.PackBannerLeader)
             {
@@ -891,7 +1177,7 @@ namespace RedHoodSurvivor
             {
                 var w = _activeWolves[i];
                 if (w == null || w.IsDead || !w.IsBoss) continue;
-                if (w.Kind == WolfKind.AlphaBoss) return w;
+                if (w.IsAlphaTierBoss) return w;
                 if (fallbackMidBoss == null) fallbackMidBoss = w;
             }
             return fallbackMidBoss;

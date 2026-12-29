@@ -35,10 +35,30 @@ namespace RedHoodSurvivor
         private float _baseMaxHp;
         private float _gluttonBonusMaxHp;
         private float _stageChillTimer;
+        private float _iceSkateTimer;
+        private Vector3 _externalWindPush;
+        private bool _hasAuroraShield;
+
+        public bool HasAuroraShield => _hasAuroraShield;
 
         public void ApplyStageChill(float duration)
         {
             _stageChillTimer = Mathf.Max(_stageChillTimer, duration);
+        }
+
+        public void ApplyIceSkateBoost(float duration)
+        {
+            _iceSkateTimer = Mathf.Max(_iceSkateTimer, duration);
+        }
+
+        public void SetExternalWindPush(Vector3 windVel)
+        {
+            _externalWindPush = windVel;
+        }
+
+        public void GrantAuroraIceShield()
+        {
+            _hasAuroraShield = true;
         }
         private RedHoodAnimator _animator;
         private AutoAttackController _combat;
@@ -72,6 +92,9 @@ namespace RedHoodSurvivor
             _regenAccum = 0f;
             _gluttonBonusMaxHp = 0f;
             _stageChillTimer = 0f;
+            _iceSkateTimer = 0f;
+            _externalWindPush = Vector3.zero;
+            _hasAuroraShield = false;
             HpChanged?.Invoke(CurrentHp, MaxHp);
         }
 
@@ -133,8 +156,13 @@ namespace RedHoodSurvivor
                 _stageChillTimer -= Time.deltaTime;
                 speed *= 0.85f;
             }
+            if (_iceSkateTimer > 0f)
+            {
+                _iceSkateTimer -= Time.deltaTime;
+                speed *= 1.35f;
+            }
 
-            Vector3 targetVel = desiredDir * speed;
+            Vector3 targetVel = desiredDir * speed + _externalWindPush;
             Velocity = Vector3.Lerp(Velocity, targetVel, 1f - Mathf.Exp(-14f * Time.deltaTime));
 
             Vector3 nextPos = transform.position + Velocity * Time.deltaTime;
@@ -192,6 +220,16 @@ namespace RedHoodSurvivor
 
             _iframeTimer = DamageIframeSeconds;
             float scaled = amount * (_combat != null ? _combat.ArmorDamageScale : 1f);
+            if (_hasAuroraShield)
+            {
+                _hasAuroraShield = false;
+                scaled *= 0.50f;
+                if (FeelAndVfxManager.Instance != null)
+                {
+                    FeelAndVfxManager.Instance.PlayShockwaveRing(transform.position, 0.6f, 4.2f, Palette.FrostCrystal, Palette.VfxCoreWhite, 0.24f, true);
+                    FeelAndVfxManager.Instance.SpawnFloatingText(transform.position + Vector3.up * 1.45f, L10n.Get("vfx.ice_shield", "氷盾軽減！"), Palette.FrostCrystal, 1.05f);
+                }
+            }
             CurrentHp = Mathf.Max(0f, CurrentHp - scaled);
             HpChanged?.Invoke(CurrentHp, MaxHp);
 

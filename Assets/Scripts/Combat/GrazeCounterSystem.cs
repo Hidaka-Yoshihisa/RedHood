@@ -75,8 +75,15 @@ namespace RedHoodSurvivor
                 {
                     w.HasBeenGrazedThisLunge = true;
                     TriggerMikiriCounter(playerPos);
-                    break;
+                    return;
                 }
+            }
+
+            // Also allow Mikiri counters when dodging boss & elite ranged projectiles!
+            bool moving = _player != null && _player.Velocity.sqrMagnitude > 0.25f;
+            if (EnemyAttackManager.Instance != null && EnemyAttackManager.Instance.TryCheckProjectileGraze(playerPos, moving, grazeBand))
+            {
+                TriggerMikiriCounter(playerPos);
             }
         }
 
@@ -108,6 +115,11 @@ namespace RedHoodSurvivor
             {
                 _combat.ResetAllWeaponCooldowns();
                 if (_player != null) _player.Heal(10f);
+            }
+            if (_combat != null && _combat.HasRelic(RelicKind.RelicAuroraCrown))
+            {
+                _combat.FireAuroraFrostLances(origin);
+                if (_player != null) _player.GrantAuroraIceShield();
             }
 
             if (_animator != null) _animator.TriggerPop(1.32f, 0.18f);

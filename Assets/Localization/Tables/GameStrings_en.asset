@@ -569,7 +569,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 1668874376
-    m_Localized: FULL MOON ALPHA BOSS APPEARED!
+    m_Localized: Forest King Big Bad Wolf Appears!
     m_Metadata:
       m_Items: []
   - m_Id: 1668874377
@@ -577,7 +577,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 1668874378
-    m_Localized: 'Gale Sovereign: Big Bad Wolf'
+    m_Localized: Forest King Big Bad Wolf
     m_Metadata:
       m_Items: []
   - m_Id: 1668874379
@@ -1325,11 +1325,11 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 6964876214279
-    m_Localized: Classic moonlit survival among ancient pines & lanterns
+    m_Localized: Classic survival beneath ancient oaks & fairy lanterns
     m_Metadata:
       m_Items: []
   - m_Id: 6964876214280
-    m_Localized: "Balanced classic arena | XP: \xD71.00 | Score: \xD71.00"
+    m_Localized: 'Fairy Lanterns & Gale | Elder Chest & 2 Relics | XP: x1.00 | Score: x1.00'
     m_Metadata:
       m_Items: []
   - m_Id: 6964876214281
@@ -1341,11 +1341,11 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 6964876214283
-    m_Localized: Frozen alpine gorge shattered by glacial frost novas
+    m_Localized: Subzero snowfield swept by blizzards & falling icicles
     m_Metadata:
       m_Items: []
   - m_Id: 6964876214284
-    m_Localized: "Frost Novas shatter & freeze wolves! | XP: \xD71.15 | Score: \xD71.15"
+    m_Localized: 'Frost Nova, Blizzard & Icicles | Crystal Chest & 2 Relics | XP: x1.15 | Score: x1.15'
     m_Metadata:
       m_Items: []
   - m_Id: 6964876214285
@@ -1357,11 +1357,11 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 6964876214287
-    m_Localized: Gothic stone ruins lit by crimson braziers & power sigils
+    m_Localized: Demon king's courtyard scorched by blood lightning & cross-flames
     m_Metadata:
       m_Items: []
   - m_Id: 6964876214288
-    m_Localized: "Blood Sigils (+20% DMG & +30% Spirit) | XP: \xD71.25 | Score: \xD71.30"
+    m_Localized: 'Blood Sigil, Lightning & Cross-Flame | Reliquary & 2 Relics | XP: x1.25 | Score: x1.30'
     m_Metadata:
       m_Items: []
   - m_Id: 6964876214289
@@ -1426,6 +1426,210 @@ MonoBehaviour:
       m_Items: []
   - m_Id: 6964876214304
     m_Localized: "{0} \xB7 {1}   |   Time: {2:00}:{3:00}   |   LV {4}   |   Total DMG: {5}\nKills: {6}   |   Mikiri: {7}   |   Relics: {8}"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188934852608
+    m_Localized: Fairy Gale Boots
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407040
+    m_Localized: GaleBoots
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407041
+    m_Localized: '[Full Moon Forest Relic] +15% Move Speed & leaves Emerald Gale Vortexes'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407042
+    m_Localized: +15% Move Speed! Running automatically spawns swirling Emerald Gale Vortexes behind you to shred pursuing packs!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407043
+    m_Localized: Granny's Secret Jam Jar
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407044
+    m_Localized: JamJar
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407045
+    m_Localized: '[Full Moon Forest Relic] 2x Meat Healing & Crimson Berry Nova on pickup'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407046
+    m_Localized: Doubles healing from Meat (+40 HP) and unleashes a massive Crimson Berry Nova explosion whenever you eat one!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407047
+    m_Localized: Subzero Wolf Heart
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407048
+    m_Localized: FrostHeart
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407049
+    m_Localized: '[Silver Frost Gorge Relic] Crits freeze foes & shatter ice shards on kill'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407050
+    m_Localized: Critical hits freeze enemies (+30% damage taken), and slaying frostbitten foes shatters damaging ice shards around them!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407051
+    m_Localized: Aurora Crystal Crown
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407052
+    m_Localized: AuroraCrn
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407053
+    m_Localized: '[Silver Frost Gorge Relic] Mikiri fires 8 Frost Lances & grants Ice Shield'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407054
+    m_Localized: Triggering a Mikiri Counter fires 8 piercing Frost Lances in all directions and wraps you in a 50% damage-halving Ice Shield!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407055
+    m_Localized: Blood Moon Chalice
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407056
+    m_Localized: Chalice
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407057
+    m_Localized: '[Crimson Castle Ruins Relic] Awakened attacks call Blood Lightning + Finale Nova'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407058
+    m_Localized: Attacks during Shura Awakening call down Crimson Sky Lightning, and ending Awakening unleashes a devastating Blood Moon Nova!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407059
+    m_Localized: Executioner's Cursed Bloodblade
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407060
+    m_Localized: Bloodblade
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407061
+    m_Localized: '[Crimson Castle Ruins Relic] +22% Damage, Bleed on hit & Blood-Slash chain on kill'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407062
+    m_Localized: +22% All Damage and attacks inflict Bleed! Slaying bleeding enemies erupts a Cursed Blood Slash that spreads Bleed to nearby foes!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407063
+    m_Localized: Forest Elder Chest!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407064
+    m_Localized: Glacial Crystal Chest!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407065
+    m_Localized: Crimson Reliquary Chest!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407066
+    m_Localized: FOREST ELDER CHEST! (FOREST EXCLUSIVE)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407067
+    m_Localized: GLACIAL CRYSTAL CHEST! (FROST EXCLUSIVE)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407068
+    m_Localized: CRIMSON RELIQUARY! (RUINS EXCLUSIVE)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407069
+    m_Localized: Frost Queen Fenrir
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407070
+    m_Localized: Frost Queen Fenrir Appears!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407071
+    m_Localized: Subzero Emperor Glacial Wolf
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407072
+    m_Localized: Subzero Emperor Glacial Wolf (LOOP {0})
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407073
+    m_Localized: Subzero Emperor Glacial Wolf Appears!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407074
+    m_Localized: Crimson Executioner Bloodfang
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407075
+    m_Localized: Crimson Executioner Bloodfang Appears!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407076
+    m_Localized: Blood Moon Demon King
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407077
+    m_Localized: Blood Moon Demon King (LOOP {0})
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407078
+    m_Localized: Blood Moon Demon King Appears!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407079
+    m_Localized: PACK SUMMON ROAR!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407080
+    m_Localized: ICE SHIELD!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407081
+    m_Localized: FAIRY LANTERN! STEP IN FOR BLESSING
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407082
+    m_Localized: FAIRY BLESSING! +26% SPEED & +40% MIKIRI!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407083
+    m_Localized: FOREST TAILWIND! HASTE & SPEED UP!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407084
+    m_Localized: BLIZZARD & ICICLES! (ICE PATCHES BOOST SPEED)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407085
+    m_Localized: BLOOD LIGHTNING! LURE FOES INTO STRIKES!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407086
+    m_Localized: BRAZIER OVERLOAD! CROSS-FLAME!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2557209510215680
+    m_Localized: DEPART! {0}
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2557209589907456
+    m_Localized: Weapon Select
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2557209589907457
+    m_Localized: Kills {0}
     m_Metadata:
       m_Items: []
   references:

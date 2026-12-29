@@ -102,11 +102,18 @@ namespace RedHoodSurvivor
 
             if (IsHeal)
             {
-                player.Heal(20f);
+                var combat = AutoAttackController.ActiveInstance;
+                bool hasJam = combat != null && combat.HasRelic(RelicKind.RelicGrannyJam);
+                float healAmt = hasJam ? 40f : 20f;
+                player.Heal(healAmt);
                 if (FeelAndVfxManager.Instance != null)
                 {
-                    FeelAndVfxManager.Instance.PlayBurst(transform.position + Vector3.up * 0.4f, Palette.AccentHeal, 10);
-                    FeelAndVfxManager.Instance.SpawnFloatingText(transform.position + Vector3.up * 0.9f, "+20 HP", Palette.AccentHeal, 0.95f);
+                    FeelAndVfxManager.Instance.PlayBurst(transform.position + Vector3.up * 0.4f, hasJam ? Palette.RedHoodPrimary : Palette.AccentHeal, 10);
+                    FeelAndVfxManager.Instance.SpawnFloatingText(transform.position + Vector3.up * 0.9f, $"+{Mathf.RoundToInt(healAmt)} HP", Palette.AccentHeal, 0.98f);
+                }
+                if (hasJam && combat != null)
+                {
+                    combat.TriggerGrannyJamNova(player.transform.position);
                 }
             }
             else

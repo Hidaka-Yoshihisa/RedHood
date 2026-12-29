@@ -55,7 +55,15 @@ namespace RedHoodSurvivor
         RelicShuraScales = 10,
         RelicHotSpice = 11,
         RelicGluttonSpoon = 12,
-        RelicBloodPact = 13
+        RelicBloodPact = 13,
+
+        // Stage-Exclusive Relics (2 per Stage = 6)
+        RelicFairyBoots = 14,   // Stage 1: Full Moon Forest
+        RelicGrannyJam = 15,    // Stage 1: Full Moon Forest
+        RelicFrostHeart = 16,   // Stage 2: Silver Frost Gorge
+        RelicAuroraCrown = 17,  // Stage 2: Silver Frost Gorge
+        RelicBloodChalice = 18, // Stage 3: Crimson Castle Ruins
+        RelicCursedBlade = 19   // Stage 3: Crimson Castle Ruins
     }
 
     public sealed class UpgradeMeta
@@ -81,6 +89,7 @@ namespace RedHoodSurvivor
     public sealed class RelicMeta
     {
         public RelicKind Kind;
+        public StageId? ExclusiveStage;
         public string LocPrefix;
         public string NameJa;
         public string ShortTagJa;
@@ -280,6 +289,72 @@ namespace RedHoodSurvivor
                 ShortTagJa = "血判状",
                 SummaryLineJa = "【宝箱限定レリック】 最大HP-20%の代償に発射数+1 ＆ 会心威力2.75倍",
                 DescriptionJa = "最大HPが20%減少する代わりに、全武器の発射数・連撃数+1 ＆ クリティカル威力が2.0倍→2.75倍に強化！",
+                Accent = Palette.AccentDanger
+            },
+            new RelicMeta
+            {
+                Kind = RelicKind.RelicFairyBoots,
+                ExclusiveStage = StageId.FullMoonForest,
+                LocPrefix = "relic.fairy_boots",
+                NameJa = "森妖精の翠風ブーツ",
+                ShortTagJa = "翠風靴",
+                SummaryLineJa = "【満月の森・限定秘宝】 移動+15% ＆ 走行軌跡に翠風の竜巻が発生",
+                DescriptionJa = "移動速度 +15%！さらに走るたびに背後へ「翠風の竜巻」を自動発生させ、追ってくる群れを切り刻む！",
+                Accent = Palette.AccentHeal
+            },
+            new RelicMeta
+            {
+                Kind = RelicKind.RelicGrannyJam,
+                ExclusiveStage = StageId.FullMoonForest,
+                LocPrefix = "relic.granny_jam",
+                NameJa = "おばあちゃんの秘伝ジャム壺",
+                ShortTagJa = "秘伝壺",
+                SummaryLineJa = "【満月の森・限定秘宝】 回復肉の回復量2倍 ＆ 取得時に紅苺大爆発",
+                DescriptionJa = "回復肉のHP回復量が2倍（+40 HP）になり、拾った瞬間に周囲の群れを吹き飛ばす紅苺爆炎ノヴァが炸裂！",
+                Accent = Palette.RedHoodPrimary
+            },
+            new RelicMeta
+            {
+                Kind = RelicKind.RelicFrostHeart,
+                ExclusiveStage = StageId.SilverFrostGorge,
+                LocPrefix = "relic.frost_heart",
+                NameJa = "絶対零度の氷狼心",
+                ShortTagJa = "氷狼心",
+                SummaryLineJa = "【氷狼渓谷・限定秘宝】 会心ヒットで氷結付与 ＆ 撃破時に氷片炸裂",
+                DescriptionJa = "クリティカル時に敵を氷結（行動不能＋被ダメ+30%）させ、凍った敵を倒すと周囲へ氷結破片が飛び散る！",
+                Accent = Palette.FrostCrystal
+            },
+            new RelicMeta
+            {
+                Kind = RelicKind.RelicAuroraCrown,
+                ExclusiveStage = StageId.SilverFrostGorge,
+                LocPrefix = "relic.aurora_crown",
+                NameJa = "オーロラの氷晶冠",
+                ShortTagJa = "氷晶冠",
+                SummaryLineJa = "【氷狼渓谷・限定秘宝】 見切り時に8方向氷晶槍 ＆ 氷の守護盾",
+                DescriptionJa = "「見切りカウンター」成功時、全方位へ貫通する8本の氷晶ランスを放ち、次の被ダメを半減する氷盾を纏う！",
+                Accent = Palette.AccentMikiri
+            },
+            new RelicMeta
+            {
+                Kind = RelicKind.RelicBloodChalice,
+                ExclusiveStage = StageId.CrimsonCastleRuins,
+                LocPrefix = "relic.blood_chalice",
+                NameJa = "魔王城の紅月聖杯",
+                ShortTagJa = "紅聖杯",
+                SummaryLineJa = "【古城遺跡・限定秘宝】 修羅覚醒中に追撃血雷 ＆ 覚醒終了大爆発",
+                DescriptionJa = "修羅覚醒中の攻撃ヒット時に空から「紅月の追撃雷」が落ち、さらに覚醒終了時に周囲一帯を焼き払う大爆発が発生！",
+                Accent = Palette.RuinsEclipse
+            },
+            new RelicMeta
+            {
+                Kind = RelicKind.RelicCursedBlade,
+                ExclusiveStage = StageId.CrimsonCastleRuins,
+                LocPrefix = "relic.cursed_blade",
+                NameJa = "処刑騎士の呪血剣",
+                ShortTagJa = "呪血剣",
+                SummaryLineJa = "【古城遺跡・限定秘宝】 全ダメージ+22%・出血付与 ＆ 出血撃破で血刃連鎖",
+                DescriptionJa = "全攻撃ダメージ+22%＆攻撃に出血呪いを付与！出血中の敵を倒すと呪血の斬撃波が周囲の敵へ連鎖爆発する！",
                 Accent = Palette.AccentDanger
             }
         };

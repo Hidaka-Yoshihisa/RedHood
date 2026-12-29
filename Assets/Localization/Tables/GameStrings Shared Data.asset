@@ -1423,6 +1423,210 @@ MonoBehaviour:
     m_Key: ui.end.stats_stage
     m_Metadata:
       m_Items: []
+  - m_Id: 1679188934852608
+    m_Key: relic.fairy_boots.name
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407040
+    m_Key: relic.fairy_boots.short
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407041
+    m_Key: relic.fairy_boots.summary
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407042
+    m_Key: relic.fairy_boots.desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407043
+    m_Key: relic.granny_jam.name
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407044
+    m_Key: relic.granny_jam.short
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407045
+    m_Key: relic.granny_jam.summary
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407046
+    m_Key: relic.granny_jam.desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407047
+    m_Key: relic.frost_heart.name
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407048
+    m_Key: relic.frost_heart.short
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407049
+    m_Key: relic.frost_heart.summary
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407050
+    m_Key: relic.frost_heart.desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407051
+    m_Key: relic.aurora_crown.name
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407052
+    m_Key: relic.aurora_crown.short
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407053
+    m_Key: relic.aurora_crown.summary
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407054
+    m_Key: relic.aurora_crown.desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407055
+    m_Key: relic.blood_chalice.name
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407056
+    m_Key: relic.blood_chalice.short
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407057
+    m_Key: relic.blood_chalice.summary
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407058
+    m_Key: relic.blood_chalice.desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407059
+    m_Key: relic.cursed_blade.name
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407060
+    m_Key: relic.cursed_blade.short
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407061
+    m_Key: relic.cursed_blade.summary
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407062
+    m_Key: relic.cursed_blade.desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407063
+    m_Key: vfx.chest_forest
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407064
+    m_Key: vfx.chest_frost
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407065
+    m_Key: vfx.chest_ruins
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407066
+    m_Key: ui.chest.heading_forest
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407067
+    m_Key: ui.chest.heading_frost
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407068
+    m_Key: ui.chest.heading_ruins
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407069
+    m_Key: boss.name_frostqueen
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407070
+    m_Key: boss.frostqueen_spawn
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407071
+    m_Key: boss.name_glacial
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407072
+    m_Key: boss.name_glacial_endless
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407073
+    m_Key: boss.glacial_spawn
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407074
+    m_Key: boss.name_crimsonknight
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407075
+    m_Key: boss.crimsonknight_spawn
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407076
+    m_Key: boss.name_bloodking
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407077
+    m_Key: boss.name_bloodking_endless
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407078
+    m_Key: boss.bloodking_spawn
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407079
+    m_Key: vfx.boss_summon
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407080
+    m_Key: vfx.ice_shield
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407081
+    m_Key: vfx.fairy_lantern
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407082
+    m_Key: vfx.fairy_blessing
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407083
+    m_Key: vfx.forest_gale
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407084
+    m_Key: vfx.blizzard_icicle
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407085
+    m_Key: vfx.blood_lightning
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1679188968407086
+    m_Key: vfx.brazier_cross
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2557209510215680
+    m_Key: ui.hub.depart_simple
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2557209589907456
+    m_Key: ui.lu.opening_header_short
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2557209589907457
+    m_Key: ui.hud.kills_only
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

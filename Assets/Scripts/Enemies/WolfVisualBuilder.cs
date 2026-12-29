@@ -18,7 +18,19 @@ namespace RedHoodSurvivor
         FrostHound,
         ReaperWolf,
         LumberBruteMidBoss,
-        TwinFangMidBoss
+        TwinFangMidBoss,
+
+        // Stage-Exclusive Enemies & Bosses
+        BrambleStalker,         // Stage 1 Forest exclusive
+        AncientTreantWolf,      // Stage 1 Forest exclusive elite
+        IceMirrorWolf,          // Stage 2 Frost exclusive ranged
+        AvalancheGoliath,       // Stage 2 Frost exclusive elite
+        FrostQueenMidBoss,      // Stage 2 Frost exclusive mid-boss
+        GlacialEmperorBoss,     // Stage 2 Frost exclusive final boss
+        BloodNobleWolf,         // Stage 3 Ruins exclusive ranged
+        DreadKnightWolf,        // Stage 3 Ruins exclusive elite
+        CrimsonKnightMidBoss,   // Stage 3 Ruins exclusive mid-boss
+        BloodMoonKingBoss       // Stage 3 Ruins exclusive final boss
     }
 
     public struct BipedBoneBind
@@ -51,8 +63,9 @@ namespace RedHoodSurvivor
         public Transform TelegraphLine;
         public Renderer[] BodyRenderers;
 
-        // Dedicated 3D Meshy Bipedal Boss model rig extensions
+        // Dedicated 3D Meshy Bipedal Boss & Lightweight Quadruped Mob model rig extensions
         public bool UsesBipedModel;
+        public bool UsesQuadModel;
         public float BasePivotScale = 1f;
         public float BasePivotY;
         public Transform ModelRoot;
@@ -109,8 +122,14 @@ namespace RedHoodSurvivor
         private static Material _reaperCoatMat;
         private static Material _reaperBladeMat;
         private static Material _timberWoodMat;
+        private static Material _forestMossMat;
+        private static Material _emeraldGlowMat;
+        private static Material _bloodNobleMat;
+        private static Material _crimsonGlowMat;
         private static readonly System.Collections.Generic.Dictionary<WolfKind, Material> _bossModelMats =
-            new System.Collections.Generic.Dictionary<WolfKind, Material>(4);
+            new System.Collections.Generic.Dictionary<WolfKind, Material>(8);
+        private static readonly System.Collections.Generic.Dictionary<WolfKind, Material> _mobModelMats =
+            new System.Collections.Generic.Dictionary<WolfKind, Material>(20);
 
         static void EnsureMaterials()
         {
@@ -143,6 +162,10 @@ namespace RedHoodSurvivor
             _reaperCoatMat = ToonMaterialFactory.CreateToon(new Color(0.14f, 0.10f, 0.20f), 2.2f, 0.30f);
             _reaperBladeMat = ToonMaterialFactory.CreateToon(new Color(0.86f, 0.90f, 0.96f), 1.6f, 0.52f, Palette.AccentDanger * 0.35f);
             _timberWoodMat = ToonMaterialFactory.CreateToon(new Color(0.46f, 0.29f, 0.17f), 2.2f, 0.16f);
+            _forestMossMat = ToonMaterialFactory.CreateToon(new Color(0.18f, 0.38f, 0.24f), 2.1f, 0.24f);
+            _emeraldGlowMat = ToonMaterialFactory.CreateToon(Palette.AccentHeal, 1.4f, 0.55f, Palette.AccentHeal * 1.15f);
+            _bloodNobleMat = ToonMaterialFactory.CreateToon(new Color(0.44f, 0.08f, 0.18f), 2.1f, 0.34f, Palette.RuinsEclipse * 0.20f);
+            _crimsonGlowMat = ToonMaterialFactory.CreateToon(Palette.RuinsEclipse, 1.5f, 0.58f, Palette.RuinsEclipse * 1.25f);
         }
 
         public static float GetScaleForKind(WolfKind kind)
@@ -153,16 +176,26 @@ namespace RedHoodSurvivor
                 WolfKind.BomberPup => 0.78f,
                 WolfKind.Lunge => 1.05f,
                 WolfKind.FrostHound => 1.08f,
+                WolfKind.BrambleStalker => 1.06f,
+                WolfKind.IceMirrorWolf => 1.12f,
+                WolfKind.BloodNobleWolf => 1.15f,
                 WolfKind.ReaperWolf => 1.12f,
                 WolfKind.HowlerShaman => 1.14f,
                 WolfKind.GoldenTreasureWolf => 1.18f,
                 WolfKind.PackBannerLeader => 1.22f,
+                WolfKind.DreadKnightWolf => 1.34f,
                 WolfKind.ArmoredBrute => 1.38f,
+                WolfKind.AncientTreantWolf => 1.44f,
+                WolfKind.AvalancheGoliath => 1.46f,
                 WolfKind.ShadowStalker => 0.98f,
                 WolfKind.TwinFangMidBoss => 1.82f,
+                WolfKind.FrostQueenMidBoss => 2.05f,
                 WolfKind.GrannyMidBoss => 2.15f,
                 WolfKind.LumberBruteMidBoss => 2.25f,
+                WolfKind.CrimsonKnightMidBoss => 2.32f,
                 WolfKind.AlphaBoss => 2.85f,
+                WolfKind.GlacialEmperorBoss => 2.95f,
+                WolfKind.BloodMoonKingBoss => 3.05f,
                 _ => 0.90f
             };
         }
@@ -174,6 +207,11 @@ namespace RedHoodSurvivor
             if (TryBuildBipedBossVisual(parent, kind, out WolfRig bossRig))
             {
                 return bossRig;
+            }
+
+            if (TryBuildQuadMobVisual(parent, kind, out WolfRig mobRig))
+            {
+                return mobRig;
             }
 
             var rig = new WolfRig();
@@ -193,14 +231,26 @@ namespace RedHoodSurvivor
                 WolfKind.TwinFangMidBoss => _shamanCoatMat,
                 WolfKind.PackBannerLeader => _bannerCoatMat,
                 WolfKind.FrostHound => _frostCoatMat,
+                WolfKind.IceMirrorWolf => _shamanCoatMat,
+                WolfKind.AvalancheGoliath => _frostCoatMat,
+                WolfKind.BrambleStalker => _forestMossMat,
+                WolfKind.AncientTreantWolf => _timberWoodMat,
+                WolfKind.BloodNobleWolf => _bloodNobleMat,
+                WolfKind.DreadKnightWolf => _reaperCoatMat,
                 WolfKind.ReaperWolf => _reaperCoatMat,
                 WolfKind.GoldenTreasureWolf => _goldCoatMat,
                 WolfKind.GrannyMidBoss => _bossMat,
+                WolfKind.FrostQueenMidBoss => _frostCoatMat,
+                WolfKind.CrimsonKnightMidBoss => _reaperCoatMat,
                 WolfKind.AlphaBoss => _bossMat,
+                WolfKind.GlacialEmperorBoss => _frostCoatMat,
+                WolfKind.BloodMoonKingBoss => _bloodNobleMat,
                 _ => _hungryMat
             };
 
-            Material eyeUsed = (kind == WolfKind.ShadowStalker || kind == WolfKind.HowlerShaman || kind == WolfKind.FrostHound) ? _cyanEyeMat : _eyeMat;
+            Material eyeUsed = (kind == WolfKind.ShadowStalker || kind == WolfKind.HowlerShaman || kind == WolfKind.FrostHound || kind == WolfKind.IceMirrorWolf || kind == WolfKind.AvalancheGoliath)
+                ? _cyanEyeMat
+                : ((kind == WolfKind.BrambleStalker || kind == WolfKind.AncientTreantWolf) ? _emeraldGlowMat : _eyeMat);
 
             var bodyPivot = new GameObject("WolfBody").transform;
             bodyPivot.SetParent(parent, false);
@@ -307,6 +357,45 @@ namespace RedHoodSurvivor
                     CreatePart("TwinFangBladeL", PrimitiveType.Cube, head, new Vector3(-0.18f, -0.02f, 0.18f), new Vector3(8f, -22f, 14f), new Vector3(0.04f, 0.10f, 0.34f), _reaperBladeMat);
                     CreatePart("TwinFangBladeR", PrimitiveType.Cube, head, new Vector3(0.18f, -0.02f, 0.18f), new Vector3(8f, 22f, -14f), new Vector3(0.04f, 0.10f, 0.34f), _reaperBladeMat);
                     break;
+
+                case WolfKind.BrambleStalker:
+                    CreateMeshPart("BrambleBackWreath", ProceduralVfxMeshes.GetThornVineRingMesh(), bodyPivot, new Vector3(0f, 0.18f, 0.0f), Vector3.zero, new Vector3(0.42f, 0.65f, 0.52f), _forestMossMat);
+                    CreatePart("PoisonBerryPod", PrimitiveType.Sphere, bodyPivot, new Vector3(0f, 0.30f, -0.04f), Vector3.zero, new Vector3(0.22f, 0.20f, 0.22f), _kegMat);
+                    break;
+
+                case WolfKind.AncientTreantWolf:
+                    CreatePart("TreantAntlerL", PrimitiveType.Cylinder, head, new Vector3(-0.14f, 0.28f, 0.02f), new Vector3(-16f, 0f, 28f), new Vector3(0.07f, 0.26f, 0.07f), _timberWoodMat);
+                    CreatePart("TreantAntlerR", PrimitiveType.Cylinder, head, new Vector3(0.14f, 0.28f, 0.02f), new Vector3(-16f, 0f, -28f), new Vector3(0.07f, 0.26f, 0.07f), _timberWoodMat);
+                    CreatePart("MossCrownL", PrimitiveType.Sphere, head, new Vector3(-0.22f, 0.44f, 0.02f), Vector3.zero, new Vector3(0.18f, 0.16f, 0.18f), _emeraldGlowMat);
+                    CreatePart("MossCrownR", PrimitiveType.Sphere, head, new Vector3(0.22f, 0.44f, 0.02f), Vector3.zero, new Vector3(0.18f, 0.16f, 0.18f), _emeraldGlowMat);
+                    CreatePart("BarkShoulderL", PrimitiveType.Cube, bodyPivot, new Vector3(-0.26f, 0.18f, 0.18f), new Vector3(0f, 0f, 18f), new Vector3(0.22f, 0.24f, 0.34f), _forestMossMat);
+                    CreatePart("BarkShoulderR", PrimitiveType.Cube, bodyPivot, new Vector3(0.26f, 0.18f, 0.18f), new Vector3(0f, 0f, -18f), new Vector3(0.22f, 0.24f, 0.34f), _forestMossMat);
+                    break;
+
+                case WolfKind.IceMirrorWolf:
+                    CreatePart("MirrorHalo", PrimitiveType.Cylinder, bodyPivot, new Vector3(0f, 0.46f, 0.08f), new Vector3(90f, 0f, 0f), new Vector3(0.54f, 0.03f, 0.54f), _frostCrystalMat);
+                    CreatePart("MirrorShardL", PrimitiveType.Cube, bodyPivot, new Vector3(-0.32f, 0.46f, 0.08f), new Vector3(0f, 0f, 35f), new Vector3(0.10f, 0.26f, 0.08f), _frostCrystalMat);
+                    CreatePart("MirrorShardR", PrimitiveType.Cube, bodyPivot, new Vector3(0.32f, 0.46f, 0.08f), new Vector3(0f, 0f, -35f), new Vector3(0.10f, 0.26f, 0.08f), _frostCrystalMat);
+                    break;
+
+                case WolfKind.AvalancheGoliath:
+                    CreateMeshPart("GlacierBackSpikes", ProceduralVfxMeshes.GetCrystalSpikeClusterMesh(), bodyPivot, new Vector3(0f, 0.20f, -0.02f), Vector3.zero, new Vector3(0.46f, 0.46f, 0.52f), _frostCrystalMat);
+                    CreatePart("IcePauldronL", PrimitiveType.Sphere, bodyPivot, new Vector3(-0.26f, 0.18f, 0.20f), Vector3.zero, new Vector3(0.26f, 0.22f, 0.30f), _frostCrystalMat);
+                    CreatePart("IcePauldronR", PrimitiveType.Sphere, bodyPivot, new Vector3(0.26f, 0.18f, 0.20f), Vector3.zero, new Vector3(0.26f, 0.22f, 0.30f), _frostCrystalMat);
+                    break;
+
+                case WolfKind.BloodNobleWolf:
+                    CreateMeshPart("NobleCollar", ProceduralCharMeshes.GetAlphaManeMesh(), bodyPivot, new Vector3(0f, 0.18f, 0.24f), new Vector3(72f, 0f, 0f), Vector3.one * 0.92f, _crimsonGlowMat);
+                    CreatePart("NobleCape", PrimitiveType.Cube, bodyPivot, new Vector3(0f, 0.22f, -0.14f), new Vector3(14f, 0f, 0f), new Vector3(0.44f, 0.06f, 0.58f), _bloodNobleMat);
+                    CreatePart("BloodCrest", PrimitiveType.Sphere, head, new Vector3(0f, 0.22f, 0.08f), Vector3.zero, new Vector3(0.14f, 0.18f, 0.14f), _crimsonGlowMat);
+                    break;
+
+                case WolfKind.DreadKnightWolf:
+                    CreatePart("DreadHelm", PrimitiveType.Sphere, head, new Vector3(0f, 0.12f, 0.02f), Vector3.zero, new Vector3(0.38f, 0.24f, 0.40f), _ironArmorMat);
+                    CreatePart("DreadHornL", PrimitiveType.Cube, head, new Vector3(-0.14f, 0.26f, 0.04f), new Vector3(-20f, 0f, 24f), new Vector3(0.06f, 0.22f, 0.08f), _crimsonGlowMat);
+                    CreatePart("DreadHornR", PrimitiveType.Cube, head, new Vector3(0.14f, 0.26f, 0.04f), new Vector3(-20f, 0f, -24f), new Vector3(0.06f, 0.22f, 0.08f), _crimsonGlowMat);
+                    CreatePart("CrimsonGreatsword", PrimitiveType.Cube, bodyPivot, new Vector3(0f, 0.38f, -0.08f), new Vector3(28f, 0f, 0f), new Vector3(0.10f, 0.66f, 0.16f), _crimsonGlowMat);
+                    break;
             }
 
             rig.Legs = new Transform[4];
@@ -335,61 +424,383 @@ namespace RedHoodSurvivor
             return rig;
         }
 
-        static bool TryBuildBipedBossVisual(Transform parent, WolfKind kind, out WolfRig rig)
+        static bool TryBuildQuadMobVisual(Transform parent, WolfKind kind, out WolfRig rig)
         {
             rig = null;
             string modelName;
             float modelScale;
-            float groundLiftRaw;
-            float zCenterOffset;
-            float outlineW;
+            float bodyHeight;
+            float gaitSpeed;
+            float outlineW = 0.30f;
+            Color rimColor = Palette.SunDay;
+            float rimStrength = 0.20f;
+            Color? emissionTint = null;
 
             switch (kind)
             {
-                case WolfKind.LumberBruteMidBoss:
-                    modelName = "Boss_LumberBrute";
-                    modelScale = 1.52f;    // ~3.28m tall heavy juggernaut
-                    groundLiftRaw = 0.19f; // minY = -0.19
-                    zCenterOffset = -0.02f;
-                    outlineW = 0.36f;
+                case WolfKind.Hungry:
+                    modelName = "Mob_Hungry";
+                    modelScale = 1.04f;
+                    bodyHeight = 0.90f;
+                    gaitSpeed = 13.5f;
                     break;
-                case WolfKind.GrannyMidBoss:
-                    modelName = "Boss_GrannyWolf";
-                    modelScale = 1.36f;    // ~3.05m tall towering granny wolf
-                    groundLiftRaw = 0.23f; // minY = -0.23
-                    zCenterOffset = -0.22f; // hipsZ = 0.269
+                case WolfKind.SwarmPup:
+                    modelName = "Mob_SwarmPup";
+                    modelScale = 1.24f;
+                    bodyHeight = 0.55f;
+                    gaitSpeed = 16.5f;
+                    outlineW = 0.26f;
+                    break;
+                case WolfKind.BomberPup:
+                    modelName = "Mob_BomberPup";
+                    modelScale = 1.20f;
+                    bodyHeight = 0.65f;
+                    gaitSpeed = 16.2f;
+                    outlineW = 0.28f;
+                    rimColor = Palette.AccentEvoGold;
+                    rimStrength = 0.32f;
+                    emissionTint = Palette.AccentDanger * 0.08f;
+                    break;
+                case WolfKind.Lunge:
+                    modelName = "Mob_Lunge";
+                    modelScale = 1.10f;
+                    bodyHeight = 0.90f;
+                    gaitSpeed = 14.0f;
+                    rimColor = Palette.WolfScarf;
+                    rimStrength = 0.26f;
+                    break;
+                case WolfKind.ShadowStalker:
+                    modelName = "Mob_ShadowStalker";
+                    modelScale = 1.08f;
+                    bodyHeight = 0.90f;
+                    gaitSpeed = 15.2f;
+                    rimColor = Palette.OutfitShadowTrim;
+                    rimStrength = 0.34f;
+                    emissionTint = Palette.OutfitShadowTrim * 0.08f;
+                    break;
+                case WolfKind.ArmoredBrute:
+                    modelName = "Mob_ArmoredBrute";
+                    modelScale = 1.20f;
+                    bodyHeight = 1.10f;
+                    gaitSpeed = 10.6f;
                     outlineW = 0.34f;
+                    rimStrength = 0.28f;
                     break;
-                case WolfKind.TwinFangMidBoss:
-                    modelName = "Boss_TwinFang";
-                    modelScale = 1.28f;    // ~2.58m tall agile assassin wolf
-                    groundLiftRaw = 0.09f; // minY = -0.09
-                    zCenterOffset = -0.05f;
+                case WolfKind.HowlerShaman:
+                    modelName = "Mob_HowlerShaman";
+                    modelScale = 1.15f;
+                    bodyHeight = 0.95f;
+                    gaitSpeed = 12.8f;
+                    rimColor = Palette.AccentWine;
+                    rimStrength = 0.32f;
+                    emissionTint = Palette.AccentWine * 0.07f;
+                    break;
+                case WolfKind.GoldenTreasureWolf:
+                    modelName = "Mob_GoldenTreasure";
+                    modelScale = 1.18f;
+                    bodyHeight = 0.95f;
+                    gaitSpeed = 13.8f;
                     outlineW = 0.34f;
+                    rimColor = Palette.AccentEvoGold;
+                    rimStrength = 0.46f;
+                    emissionTint = Palette.AccentEvoGold * 0.18f;
                     break;
-                case WolfKind.AlphaBoss:
-                    modelName = "Boss_AlphaKing";
-                    modelScale = 1.94f;    // ~4.05m tall colossal Werewolf King
-                    groundLiftRaw = 0.15f; // minY = -0.15
-                    zCenterOffset = -0.04f;
-                    outlineW = 0.40f;
+                case WolfKind.PackBannerLeader:
+                    modelName = "Mob_PackBannerLeader";
+                    modelScale = 1.20f;
+                    bodyHeight = 0.98f;
+                    gaitSpeed = 11.8f;
+                    outlineW = 0.34f;
+                    rimColor = Palette.AccentEvoGold;
+                    rimStrength = 0.34f;
+                    emissionTint = Palette.RedHoodPrimary * 0.08f;
+                    break;
+                case WolfKind.FrostHound:
+                    modelName = "Mob_FrostHound";
+                    modelScale = 1.12f;
+                    bodyHeight = 0.95f;
+                    gaitSpeed = 14.2f;
+                    rimColor = Palette.FrostCrystal;
+                    rimStrength = 0.38f;
+                    emissionTint = Palette.FrostCrystal * 0.09f;
+                    break;
+                case WolfKind.ReaperWolf:
+                    modelName = "Mob_ReaperWolf";
+                    modelScale = 1.08f;
+                    bodyHeight = 0.95f;
+                    gaitSpeed = 14.8f;
+                    rimColor = Palette.AccentDanger;
+                    rimStrength = 0.34f;
+                    emissionTint = Palette.AccentDanger * 0.08f;
+                    break;
+                case WolfKind.BrambleStalker:
+                    modelName = "Mob_BrambleStalker";
+                    modelScale = 1.10f;
+                    bodyHeight = 0.95f;
+                    gaitSpeed = 13.8f;
+                    rimColor = Palette.AccentHeal;
+                    rimStrength = 0.32f;
+                    emissionTint = Palette.AccentHeal * 0.07f;
+                    break;
+                case WolfKind.AncientTreantWolf:
+                    modelName = "Mob_AncientTreant";
+                    modelScale = 1.18f;
+                    bodyHeight = 1.25f;
+                    gaitSpeed = 10.2f;
+                    outlineW = 0.35f;
+                    rimColor = Palette.AccentHeal;
+                    rimStrength = 0.34f;
+                    emissionTint = Palette.AccentHeal * 0.08f;
+                    break;
+                case WolfKind.IceMirrorWolf:
+                    modelName = "Mob_IceMirror";
+                    modelScale = 1.12f;
+                    bodyHeight = 1.00f;
+                    gaitSpeed = 13.2f;
+                    rimColor = Palette.FrostCrystal;
+                    rimStrength = 0.40f;
+                    emissionTint = Palette.FrostCrystal * 0.10f;
+                    break;
+                case WolfKind.AvalancheGoliath:
+                    modelName = "Mob_AvalancheGoliath";
+                    modelScale = 1.08f;
+                    bodyHeight = 1.25f;
+                    gaitSpeed = 10.0f;
+                    outlineW = 0.35f;
+                    rimColor = Palette.FrostCrystal;
+                    rimStrength = 0.40f;
+                    emissionTint = Palette.FrostCrystal * 0.10f;
+                    break;
+                case WolfKind.BloodNobleWolf:
+                    modelName = "Mob_BloodNoble";
+                    modelScale = 1.15f;
+                    bodyHeight = 0.95f;
+                    gaitSpeed = 13.4f;
+                    rimColor = Palette.RuinsEclipse;
+                    rimStrength = 0.36f;
+                    emissionTint = Palette.RuinsEclipse * 0.09f;
+                    break;
+                case WolfKind.DreadKnightWolf:
+                    modelName = "Mob_DreadKnight";
+                    modelScale = 1.22f;
+                    bodyHeight = 1.10f;
+                    gaitSpeed = 10.8f;
+                    outlineW = 0.35f;
+                    rimColor = Palette.RuinsRuneGold;
+                    rimStrength = 0.36f;
+                    emissionTint = Palette.RuinsEclipse * 0.09f;
                     break;
                 default:
                     return false;
             }
 
-            GameObject prefab = Resources.Load<GameObject>("Models/Bosses/" + modelName);
+            GameObject prefab = Resources.Load<GameObject>("Models/Mobs/" + modelName);
+            if (prefab == null) return false;
+
+            if (!_mobModelMats.TryGetValue(kind, out Material mobMat) || mobMat == null)
+            {
+                Texture2D albedo = Resources.Load<Texture2D>("Models/Mobs/" + modelName + "_Albedo");
+                mobMat = albedo != null
+                    ? ToonMaterialFactory.CreateToonTextured(Color.white, albedo, outlineW, rimStrength, emissionTint)
+                    : ToonMaterialFactory.CreateToon(Palette.WolfPrimary, outlineW, rimStrength, emissionTint);
+                if (mobMat != null)
+                {
+                    mobMat.SetColor("_ShadowTint", new Color(0.30f, 0.28f, 0.38f, 1f));
+                    mobMat.SetColor("_RimColor", rimColor);
+                    mobMat.SetFloat("_QuadGaitAmp", 1.0f);
+                    mobMat.SetFloat("_QuadGaitSpeed", gaitSpeed);
+                    mobMat.SetFloat("_QuadBodyHeight", bodyHeight);
+                }
+                _mobModelMats[kind] = mobMat;
+            }
+
+            // Subtle ±3.5% biological size variation across pack members
+            float bioScale = modelScale * UnityEngine.Random.Range(0.965f, 1.035f);
+            rig = new WolfRig
+            {
+                UsesQuadModel = true,
+                BasePivotScale = bioScale,
+                BasePivotY = 0f
+            };
+
+            var bodyPivot = new GameObject("WolfBody").transform;
+            bodyPivot.SetParent(parent, false);
+            bodyPivot.localPosition = Vector3.zero;
+            bodyPivot.localRotation = Quaternion.identity;
+            bodyPivot.localScale = Vector3.one * bioScale;
+            rig.BodyPivot = bodyPivot;
+
+            var modelGo = Object.Instantiate(prefab, bodyPivot, false);
+            modelGo.name = modelName + "_Model";
+            modelGo.transform.localPosition = Vector3.zero;
+            // Convert unrigged Blender FBX (Z-up, -Y forward) -> Unity (+Y up, +Z forward)
+            modelGo.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            // Encode invariant per-instance gait phase seed [0..1] into 0..1% X/Y scale ratio (keeps 100% URP SRP Batcher!)
+            float phaseSeed01 = UnityEngine.Random.value;
+            modelGo.transform.localScale = new Vector3(1f + phaseSeed01 * 0.01f, 1f, 1f);
+            rig.ModelRoot = modelGo.transform;
+
+            var renderers = modelGo.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                var r = renderers[i];
+                int slotCount = Mathf.Max(1, r.sharedMaterials.Length);
+                if (slotCount == 1)
+                {
+                    r.sharedMaterial = mobMat;
+                }
+                else
+                {
+                    Material[] mats = new Material[slotCount];
+                    for (int s = 0; s < slotCount; s++) mats[s] = mobMat;
+                    r.sharedMaterials = mats;
+                }
+            }
+            rig.BodyRenderers = renderers;
+
+            float teleScale = GetScaleForKind(kind);
+            var teleGo = new GameObject("TelegraphLine");
+            teleGo.transform.SetParent(parent, false);
+            teleGo.transform.localPosition = new Vector3(0f, 0.04f, 4.5f);
+            teleGo.transform.localScale = new Vector3(0.65f * teleScale, 1f, 9f);
+            var teleFilter = teleGo.AddComponent<MeshFilter>();
+            teleFilter.sharedMesh = ProceduralVfxMeshes.GetTelegraphQuad();
+            var teleRend = teleGo.AddComponent<MeshRenderer>();
+            bool frostTele = kind == WolfKind.FrostHound || kind == WolfKind.IceMirrorWolf || kind == WolfKind.AvalancheGoliath;
+            teleRend.sharedMaterial = frostTele ? _frostTelegraphMat : _telegraphMat;
+            teleRend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            teleRend.receiveShadows = false;
+            teleGo.SetActive(false);
+            rig.TelegraphLine = teleGo.transform;
+
+            return true;
+        }
+
+        static bool TryBuildBipedBossVisual(Transform parent, WolfKind kind, out WolfRig rig)
+        {
+            rig = null;
+            string modelName;
+            string customOverrideName = null;
+            float modelScale;
+            float groundLiftRaw;
+            float zCenterOffset;
+            float outlineW;
+            Color baseTint = Color.white;
+            Color rimColor = Palette.SunDay;
+            float rimStrength = 0.22f;
+            Color? emissionTint = null;
+
+            switch (kind)
+            {
+                case WolfKind.LumberBruteMidBoss:
+                    modelName = "Boss_LumberBrute";
+                    modelScale = 1.52f;
+                    groundLiftRaw = 0.19f;
+                    zCenterOffset = -0.02f;
+                    outlineW = 0.36f;
+                    break;
+                case WolfKind.GrannyMidBoss:
+                    modelName = "Boss_GrannyWolf";
+                    modelScale = 1.36f;
+                    groundLiftRaw = 0.23f;
+                    zCenterOffset = -0.22f;
+                    outlineW = 0.34f;
+                    break;
+                case WolfKind.TwinFangMidBoss:
+                    modelName = "Boss_TwinFang";
+                    modelScale = 1.28f;
+                    groundLiftRaw = 0.09f;
+                    zCenterOffset = -0.05f;
+                    outlineW = 0.34f;
+                    break;
+                case WolfKind.FrostQueenMidBoss:
+                    customOverrideName = "Boss_FrostQueen";
+                    modelName = "Boss_TwinFang";
+                    modelScale = 1.48f;
+                    groundLiftRaw = 0.02f;
+                    zCenterOffset = -0.04f;
+                    outlineW = 0.36f;
+                    baseTint = new Color(0.70f, 0.92f, 1.00f, 1f);
+                    rimColor = Palette.FrostCrystal;
+                    rimStrength = 0.36f;
+                    emissionTint = Palette.FrostCrystal * 0.08f;
+                    break;
+                case WolfKind.CrimsonKnightMidBoss:
+                    customOverrideName = "Boss_CrimsonKnight";
+                    modelName = "Boss_LumberBrute";
+                    modelScale = 1.60f;
+                    groundLiftRaw = 0.035f;
+                    zCenterOffset = 0.01f;
+                    outlineW = 0.38f;
+                    baseTint = new Color(0.92f, 0.42f, 0.50f, 1f);
+                    rimColor = Palette.RuinsEclipse;
+                    rimStrength = 0.36f;
+                    emissionTint = Palette.RuinsEclipse * 0.08f;
+                    break;
+                case WolfKind.AlphaBoss:
+                    modelName = "Boss_AlphaKing";
+                    modelScale = 1.94f;
+                    groundLiftRaw = 0.15f;
+                    zCenterOffset = -0.04f;
+                    outlineW = 0.40f;
+                    break;
+                case WolfKind.GlacialEmperorBoss:
+                    customOverrideName = "Boss_GlacialEmperor";
+                    modelName = "Boss_AlphaKing";
+                    modelScale = 2.02f;
+                    groundLiftRaw = 0.025f;
+                    zCenterOffset = -0.03f;
+                    outlineW = 0.40f;
+                    baseTint = new Color(0.64f, 0.90f, 1.00f, 1f);
+                    rimColor = Palette.FrostCrystal;
+                    rimStrength = 0.40f;
+                    emissionTint = Palette.FrostCrystal * 0.10f;
+                    break;
+                case WolfKind.BloodMoonKingBoss:
+                    customOverrideName = "Boss_BloodMoonKing";
+                    modelName = "Boss_AlphaKing";
+                    modelScale = 2.08f;
+                    groundLiftRaw = 0.025f;
+                    zCenterOffset = 0.00f;
+                    outlineW = 0.42f;
+                    baseTint = new Color(1.00f, 0.46f, 0.54f, 1f);
+                    rimColor = Palette.RuinsRuneGold;
+                    rimStrength = 0.40f;
+                    emissionTint = Palette.RuinsEclipse * 0.10f;
+                    break;
+                default:
+                    return false;
+            }
+
+            string resolvedName = modelName;
+            bool usingDedicatedOverride = false;
+            GameObject prefab = null;
+            if (!string.IsNullOrEmpty(customOverrideName))
+            {
+                prefab = Resources.Load<GameObject>("Models/Bosses/" + customOverrideName);
+                if (prefab != null)
+                {
+                    resolvedName = customOverrideName;
+                    usingDedicatedOverride = true;
+                    baseTint = Color.white;
+                }
+            }
+            if (prefab == null)
+            {
+                prefab = Resources.Load<GameObject>("Models/Bosses/" + modelName);
+            }
             if (prefab == null) return false;
 
             if (!_bossModelMats.TryGetValue(kind, out Material bossMat) || bossMat == null)
             {
-                Texture2D albedo = Resources.Load<Texture2D>("Models/Bosses/" + modelName + "_Albedo");
+                Texture2D albedo = Resources.Load<Texture2D>("Models/Bosses/" + resolvedName + "_Albedo");
                 bossMat = albedo != null
-                    ? ToonMaterialFactory.CreateToonTextured(Color.white, albedo, outlineW, 0.22f)
-                    : ToonMaterialFactory.CreateToon(Palette.BossPrimary, outlineW, 0.22f);
+                    ? ToonMaterialFactory.CreateToonTextured(baseTint, albedo, outlineW, rimStrength, emissionTint)
+                    : ToonMaterialFactory.CreateToon(Palette.BossPrimary, outlineW, rimStrength, emissionTint);
                 if (bossMat != null)
                 {
-                    bossMat.SetColor("_ShadowTint", new Color(0.36f, 0.32f, 0.42f, 1f));
+                    bossMat.SetColor("_ShadowTint", new Color(0.32f, 0.28f, 0.40f, 1f));
+                    bossMat.SetColor("_RimColor", rimColor);
                 }
                 _bossModelMats[kind] = bossMat;
             }
@@ -409,7 +820,7 @@ namespace RedHoodSurvivor
             rig.BodyPivot = bodyPivot;
 
             var modelGo = Object.Instantiate(prefab, bodyPivot, false);
-            modelGo.name = modelName + "_Model";
+            modelGo.name = resolvedName + "_Model";
             modelGo.transform.localPosition = new Vector3(0f, 0f, zCenterOffset);
             modelGo.transform.localRotation = Quaternion.identity;
             modelGo.transform.localScale = Vector3.one;
@@ -452,6 +863,34 @@ namespace RedHoodSurvivor
             rig.RightArm = CaptureBone(bodyPivot, FindChildIgnoreCase(modelGo.transform, "RightArm"));
             rig.RightForeArm = CaptureBone(bodyPivot, FindChildIgnoreCase(modelGo.transform, "RightForeArm"));
 
+            // Only attach fallback procedural crowns/horns if a dedicated boss FBX is absent
+            if (!string.IsNullOrEmpty(customOverrideName) && !usingDedicatedOverride)
+            {
+                Transform crownAnchor = rig.HeadBone.IsValid ? rig.HeadBone.Transform : bodyPivot;
+                Transform backAnchor = rig.Spine02.IsValid ? rig.Spine02.Transform : (rig.Spine01.IsValid ? rig.Spine01.Transform : bodyPivot);
+                if (kind == WolfKind.FrostQueenMidBoss)
+                {
+                    CreateMeshPart("FrostQueenCrown", ProceduralVfxMeshes.GetCrystalSpikeClusterMesh(), crownAnchor, new Vector3(0f, 0.16f, 0f), Vector3.zero, Vector3.one * 0.28f, _frostCrystalMat);
+                }
+                else if (kind == WolfKind.GlacialEmperorBoss)
+                {
+                    CreateMeshPart("EmperorIceCrown", ProceduralVfxMeshes.GetCrystalSpikeClusterMesh(), crownAnchor, new Vector3(0f, 0.18f, 0f), Vector3.zero, Vector3.one * 0.32f, _frostCrystalMat);
+                    CreateMeshPart("EmperorGlacierBack", ProceduralVfxMeshes.GetCrystalSpikeClusterMesh(), backAnchor, new Vector3(0f, 0.08f, -0.18f), new Vector3(-55f, 0f, 0f), Vector3.one * 0.48f, _frostCrystalMat);
+                }
+                else if (kind == WolfKind.CrimsonKnightMidBoss)
+                {
+                    CreatePart("KnightHornL", PrimitiveType.Cube, crownAnchor, new Vector3(-0.14f, 0.18f, 0.04f), new Vector3(-18f, 0f, 24f), new Vector3(0.06f, 0.28f, 0.08f), _crimsonGlowMat);
+                    CreatePart("KnightHornR", PrimitiveType.Cube, crownAnchor, new Vector3(0.14f, 0.18f, 0.04f), new Vector3(-18f, 0f, -24f), new Vector3(0.06f, 0.28f, 0.08f), _crimsonGlowMat);
+                }
+                else if (kind == WolfKind.BloodMoonKingBoss)
+                {
+                    CreatePart("DemonKingHornL", PrimitiveType.Cube, crownAnchor, new Vector3(-0.16f, 0.20f, 0.04f), new Vector3(-22f, 0f, 28f), new Vector3(0.07f, 0.34f, 0.09f), _crimsonGlowMat);
+                    CreatePart("DemonKingHornR", PrimitiveType.Cube, crownAnchor, new Vector3(0.16f, 0.20f, 0.04f), new Vector3(-22f, 0f, -28f), new Vector3(0.07f, 0.34f, 0.09f), _crimsonGlowMat);
+                    CreatePart("BloodWingCrestL", PrimitiveType.Cube, backAnchor, new Vector3(-0.26f, 0.14f, -0.16f), new Vector3(-25f, -20f, 34f), new Vector3(0.06f, 0.55f, 0.16f), _crimsonGlowMat);
+                    CreatePart("BloodWingCrestR", PrimitiveType.Cube, backAnchor, new Vector3(0.26f, 0.14f, -0.16f), new Vector3(-25f, 20f, -34f), new Vector3(0.06f, 0.55f, 0.16f), _crimsonGlowMat);
+                }
+            }
+
             // Telegraph lane on ground (Y = 0.04)
             float scale = GetScaleForKind(kind);
             var teleGo = new GameObject("TelegraphLine");
@@ -461,7 +900,7 @@ namespace RedHoodSurvivor
             var teleFilter = teleGo.AddComponent<MeshFilter>();
             teleFilter.sharedMesh = ProceduralVfxMeshes.GetTelegraphQuad();
             var teleRend = teleGo.AddComponent<MeshRenderer>();
-            teleRend.sharedMaterial = _telegraphMat;
+            teleRend.sharedMaterial = (kind == WolfKind.FrostQueenMidBoss || kind == WolfKind.GlacialEmperorBoss) ? _frostTelegraphMat : _telegraphMat;
             teleRend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             teleRend.receiveShadows = false;
             teleGo.SetActive(false);

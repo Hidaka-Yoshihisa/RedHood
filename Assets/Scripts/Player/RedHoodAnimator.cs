@@ -41,7 +41,6 @@ namespace RedHoodSurvivor
         private float _popDuration = 0.15f;
         private float _popPeak = 1.25f;
         private float _baseBodyY;
-        private float _hubPreviewYaw = 0f;
         private bool _faceAwakened;
         private static readonly int SpeedParamHash = Animator.StringToHash("Speed");
         private static readonly int RunRateParamHash = Animator.StringToHash("RunRate");
@@ -121,11 +120,6 @@ namespace RedHoodSurvivor
             b.Transform.localRotation = b.RestLocalRot * q;
         }
 
-        public void RotateHubPreview(float deltaDegrees)
-        {
-            _hubPreviewYaw += deltaDegrees;
-        }
-
         void ClearVisualChildren()
         {
             for (int i = transform.childCount - 1; i >= 0; i--)
@@ -161,7 +155,7 @@ namespace RedHoodSurvivor
 
             if (_rig.RigRoot != null)
             {
-                Quaternion targetRigRot = isHub ? Quaternion.Euler(0f, 180f + _hubPreviewYaw, 0f) : Quaternion.identity;
+                Quaternion targetRigRot = isHub ? Quaternion.Euler(0f, 180f, 0f) : Quaternion.identity;
                 _rig.RigRoot.localRotation = Quaternion.Slerp(_rig.RigRoot.localRotation, targetRigRot, 1f - Mathf.Exp(-10f * Time.unscaledDeltaTime));
             }
 

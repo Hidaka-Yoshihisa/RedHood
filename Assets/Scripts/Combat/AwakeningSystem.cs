@@ -26,11 +26,18 @@ namespace RedHoodSurvivor
 
         void OnAwakeningChanged(bool active)
         {
-            if (!active) return;
-
             var player = FindAnyObjectByType<RedHoodController>();
             Vector3 pos = player != null ? player.transform.position : Vector3.zero;
             Quaternion rot = player != null ? player.transform.rotation : Quaternion.identity;
+
+            if (!active)
+            {
+                if (AutoAttackController.ActiveInstance != null && AutoAttackController.ActiveInstance.HasRelic(RelicKind.RelicBloodChalice))
+                {
+                    AutoAttackController.ActiveInstance.TriggerBloodChaliceFinale(pos);
+                }
+                return;
+            }
 
             if (FeelAndVfxManager.Instance != null)
             {

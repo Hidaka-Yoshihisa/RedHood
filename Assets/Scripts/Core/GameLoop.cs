@@ -51,6 +51,9 @@ namespace RedHoodSurvivor
         public int EndlessLoopsCleared => Mathf.Max(0, EndlessLoopCount - 1);
         public float StageDamageMultiplier { get; private set; } = 1f;
         public float StageSpiritMultiplier { get; private set; } = 1f;
+        public float StageMoveSpeedMultiplier { get; private set; } = 1f;
+        public float StageMikiriRangeMultiplier { get; private set; } = 1f;
+        public float StageCooldownMultiplier { get; private set; } = 1f;
         public bool IsInBloodSigil => StageDamageMultiplier > 1.01f;
         public float ElapsedSeconds { get; private set; }
         public int Level { get; private set; } = 1;
@@ -150,12 +153,18 @@ namespace RedHoodSurvivor
             EndlessLoopCount = 1;
             StageDamageMultiplier = 1f;
             StageSpiritMultiplier = 1f;
+            StageMoveSpeedMultiplier = 1f;
+            StageMikiriRangeMultiplier = 1f;
+            StageCooldownMultiplier = 1f;
         }
 
-        public void SetStageBuff(float dmgMult, float spiritMult)
+        public void SetStageBuff(float dmgMult, float spiritMult, float moveMult = 1f, float mikiriMult = 1f, float cdMult = 1f)
         {
             StageDamageMultiplier = Mathf.Max(1f, dmgMult);
             StageSpiritMultiplier = Mathf.Max(1f, spiritMult);
+            StageMoveSpeedMultiplier = Mathf.Max(0.7f, moveMult);
+            StageMikiriRangeMultiplier = Mathf.Max(1f, mikiriMult);
+            StageCooldownMultiplier = Mathf.Clamp(cdMult, 0.7f, 1.15f);
         }
 
         public void AdvanceEndlessLoop()
@@ -363,12 +372,20 @@ namespace RedHoodSurvivor
             }
         }
 
-        public void OpenGrannyChest()
+        public void OpenGrannyChest(ChestVariant variant = ChestVariant.StandardGranny)
         {
             if (State != RunState.Playing) return;
 
             var combat = FindAnyObjectByType<AutoAttackController>();
             var player = FindAnyObjectByType<RedHoodController>();
+
+            string stageChestHeading = variant switch
+            {
+                ChestVariant.ForestElder => L10n.Get("ui.chest.heading_forest", "古樹の黄金宝箱！（満月の森限定）"),
+                ChestVariant.GlacialCrystal => L10n.Get("ui.chest.heading_frost", "氷晶の秘宝箱！（氷狼渓谷限定）"),
+                ChestVariant.CrimsonReliquary => L10n.Get("ui.chest.heading_ruins", "紅月の魔王棺チェスト！（古城遺跡限定）"),
+                _ => L10n.Get("ui.chest.heading_relic", "おばあちゃんの秘宝！（宝箱限定）")
+            };
 
             if (combat != null && combat.TryEvolveWeapon(out UpgradeKind evolvedWeapon))
             {
@@ -389,14 +406,22 @@ namespace RedHoodSurvivor
             }
             else
             {
-                RelicMeta relic = combat != null ? combat.TryGrantRandomChestRelic() : null;
+                bool prioritizeStageRelic = variant != ChestVariant.StandardGranny;
+                StageId chestStage = variant switch
+                {
+                    ChestVariant.ForestElder => StageId.FullMoonForest,
+                    ChestVariant.GlacialCrystal => StageId.SilverFrostGorge,
+                    ChestVariant.CrimsonReliquary => StageId.CrimsonCastleRuins,
+                    _ => ActiveStage
+                };
+                RelicMeta relic = combat != null ? combat.TryGrantRandomChestRelic(chestStage, prioritizeStageRelic) : null;
                 if (relic != null)
                 {
                     LastChestReward = new ChestRewardResult
                     {
                         IsEvolution = false,
                         IsRelic = true,
-                        Heading = L10n.Get("ui.chest.heading_relic", "おばあちゃんの秘宝！（宝箱限定）"),
+                        Heading = relic.ExclusiveStage.HasValue ? stageChestHeading : L10n.Get("ui.chest.heading_relic", "おばあちゃんの秘宝！（宝箱限定）"),
                         Title = relic.Name,
                         RecipeLine = relic.SummaryLine,
                         Description = relic.Description,

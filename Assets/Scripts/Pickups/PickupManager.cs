@@ -98,15 +98,28 @@ namespace RedHoodSurvivor
             return g;
         }
 
-        public GrannyChest SpawnGrannyChest(Vector3 pos)
+        public GrannyChest SpawnGrannyChest(Vector3 pos, ChestVariant? explicitVariant = null)
         {
             pos = ClampToArena(pos);
-            var go = new GameObject("GrannyChest");
+            ChestVariant variant = explicitVariant ?? (GameLoop.Instance != null
+                ? GrannyChest.GetStageExclusiveVariant(GameLoop.Instance.ActiveStage)
+                : ChestVariant.StandardGranny);
+
+            var go = new GameObject("GrannyChest_" + variant);
             go.transform.position = pos;
             var chest = go.AddComponent<GrannyChest>();
+            chest.SetupVariant(variant);
+
             if (FeelAndVfxManager.Instance != null)
             {
-                FeelAndVfxManager.Instance.SpawnFloatingText(pos + Vector3.up * 1.9f, L10n.Get("vfx.chest_drop", "おばあちゃんの宝箱！"), Palette.AccentEvoGold, 1.35f);
+                (string dropText, Color dropCol) = variant switch
+                {
+                    ChestVariant.ForestElder => (L10n.Get("vfx.chest_forest", "古樹の黄金宝箱！"), Palette.AccentHeal),
+                    ChestVariant.GlacialCrystal => (L10n.Get("vfx.chest_frost", "氷晶の秘宝箱！"), Palette.FrostCrystal),
+                    ChestVariant.CrimsonReliquary => (L10n.Get("vfx.chest_ruins", "紅月の魔王棺チェスト！"), Palette.RuinsEclipse),
+                    _ => (L10n.Get("vfx.chest_drop", "おばあちゃんの宝箱！"), Palette.AccentEvoGold)
+                };
+                FeelAndVfxManager.Instance.SpawnFloatingText(pos + Vector3.up * 1.95f, dropText, dropCol, 1.38f);
             }
             return chest;
         }

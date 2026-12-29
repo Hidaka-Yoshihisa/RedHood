@@ -15,6 +15,7 @@ namespace RedHoodSurvivor
         private static Sprite _fistIcon;
         private static Sprite _hoodIcon;
         private static Sprite _starIcon;
+        private static Sprite _gearIcon;
 
         public static Sprite Solid()
         {
@@ -166,6 +167,42 @@ namespace RedHoodSurvivor
                 return r <= limit;
             });
             return _starIcon;
+        }
+
+        /// <summary>
+        /// Anti-aliased 8-tooth mechanical gear icon for Options buttons.
+        /// </summary>
+        public static Sprite GearGlyph()
+        {
+            if (_gearIcon != null) return _gearIcon;
+            const int size = 64;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.filterMode = FilterMode.Bilinear;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            const float cx = 31.5f;
+            const float cy = 31.5f;
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = x - cx;
+                    float dy = y - cy;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    float angle = Mathf.Atan2(dy, dx);
+                    float tooth = Mathf.Clamp(Mathf.Cos(angle * 8f) * 2.2f, -1f, 1f);
+                    float outerR = 21.2f + 4.8f * tooth;
+                    const float holeR = 8.8f;
+
+                    float aOuter = Mathf.Clamp01((outerR - r) / 1.25f + 0.5f);
+                    float aHole = Mathf.Clamp01((r - holeR) / 1.25f + 0.5f);
+                    float a = aOuter * aHole;
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+            }
+            tex.Apply();
+            _gearIcon = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+            return _gearIcon;
         }
 
         static Sprite DrawIcon(int size, System.Func<int, int, bool> inside)

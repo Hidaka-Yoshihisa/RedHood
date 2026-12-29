@@ -72,6 +72,10 @@ namespace RedHoodSurvivor
                     float missing = Mathf.Clamp01(1f - (_player.CurrentHp / _player.MaxHp));
                     mult *= (1f + missing * 0.75f);
                 }
+                if (_relics.Contains(RelicKind.RelicCursedBlade))
+                {
+                    mult *= 1.22f;
+                }
                 if (GameLoop.Instance != null)
                 {
                     mult *= GameLoop.Instance.StageDamageMultiplier;
@@ -80,15 +84,25 @@ namespace RedHoodSurvivor
             }
         }
 
-        public float MoveSpeedMultiplier => (1f + AgilityLevel * 0.11f) * (_relics.Contains(RelicKind.RelicMoonCloak) ? 1.18f : 1f);
-        public float GrazeRadiusBonus => (1f + MikiriLevel * 0.20f) * (_relics.Contains(RelicKind.RelicMoonCloak) ? 1.35f : 1f);
+        public float MoveSpeedMultiplier =>
+            (1f + AgilityLevel * 0.11f) *
+            (_relics.Contains(RelicKind.RelicMoonCloak) ? 1.18f : 1f) *
+            (_relics.Contains(RelicKind.RelicFairyBoots) ? 1.15f : 1f) *
+            (GameLoop.Instance != null ? GameLoop.Instance.StageMoveSpeedMultiplier : 1f);
+
+        public float GrazeRadiusBonus =>
+            (1f + MikiriLevel * 0.20f) *
+            (_relics.Contains(RelicKind.RelicMoonCloak) ? 1.35f : 1f) *
+            (GameLoop.Instance != null ? GameLoop.Instance.StageMikiriRangeMultiplier : 1f);
+
         public float MikiriDamageMultiplier => 1f + MikiriLevel * 0.35f;
         public float SpiritGainMultiplier => 1.20f * (1f + SpiritLevel * 0.25f) * (GameLoop.Instance != null ? GameLoop.Instance.StageSpiritMultiplier : 1f);
         public float AwakeningBonusSeconds => SpiritLevel * 2.0f + (_relics.Contains(RelicKind.RelicCrimsonVamp) ? 4.0f : 0f);
         public float CooldownMultiplier => Mathf.Max(0.26f,
             (1f - HasteLevel * 0.10f) *
             (_relics.Contains(RelicKind.RelicMoonCloak) ? 0.84f : 1f) *
-            (_relics.Contains(RelicKind.RelicGluttonSpoon) && _gluttonTimer > 0f ? (1f - _gluttonStacks * 0.05f) : 1f));
+            (_relics.Contains(RelicKind.RelicGluttonSpoon) && _gluttonTimer > 0f ? (1f - _gluttonStacks * 0.05f) : 1f) *
+            (GameLoop.Instance != null ? GameLoop.Instance.StageCooldownMultiplier : 1f));
         public float AreaMultiplier => (1f + AreaLevel * 0.16f) *
             (_relics.Contains(RelicKind.RelicGluttonSpoon) && _gluttonTimer > 0f ? (1f + _gluttonStacks * 0.04f) : 1f);
         public float ArmorDamageScale => Mathf.Max(0.45f, (1f - ArmorLevel * 0.08f) * (_relics.Contains(RelicKind.RelicGiantSlayer) ? 0.88f : 1f));
@@ -121,6 +135,11 @@ namespace RedHoodSurvivor
         private int _gluttonStacks;
         private float _gluttonTimer;
         private float _brambleLeechCooldown;
+        private float _fairyBootDistAccum;
+        private Vector3 _lastFairyBootPos;
+        private bool _fairyBootPosInit;
+        private float _chaliceBoltCooldown;
+        private float _cursedBurstCooldown;
 
         private struct ActiveMirageClone
         {
@@ -416,13 +435,38 @@ namespace RedHoodSurvivor
             return false;
         }
 
-        public RelicMeta TryGrantRandomChestRelic()
+        public RelicMeta TryGrantRandomChestRelic(StageId? currentStage = null, bool prioritizeStageExclusive = false)
         {
+            StageId activeStage = currentStage ?? (GameLoop.Instance != null ? GameLoop.Instance.ActiveStage : StageId.FullMoonForest);
+
+            if (prioritizeStageExclusive)
+            {
+                var stageExclusive = new List<RelicMeta>(4);
+                for (int i = 0; i < WeaponDatabase.AllRelics.Length; i++)
+                {
+                    var r = WeaponDatabase.AllRelics[i];
+                    if (_relics.Contains(r.Kind)) continue;
+                    if (r.ExclusiveStage.HasValue && r.ExclusiveStage.Value == activeStage)
+                    {
+                        stageExclusive.Add(r);
+                    }
+                }
+                if (stageExclusive.Count > 0)
+                {
+                    var pickedStage = stageExclusive[Random.Range(0, stageExclusive.Count)];
+                    GrantRelic(pickedStage.Kind);
+                    return pickedStage;
+                }
+            }
+
             var candidates = new List<RelicMeta>();
             for (int i = 0; i < WeaponDatabase.AllRelics.Length; i++)
             {
                 var r = WeaponDatabase.AllRelics[i];
-                if (!_relics.Contains(r.Kind)) candidates.Add(r);
+                if (_relics.Contains(r.Kind)) continue;
+                // Stage-exclusive relics ONLY appear on their home stage!
+                if (r.ExclusiveStage.HasValue && r.ExclusiveStage.Value != activeStage) continue;
+                candidates.Add(r);
             }
             if (candidates.Count == 0) return null;
 
@@ -454,6 +498,10 @@ namespace RedHoodSurvivor
             _gluttonStacks = 0;
             _gluttonTimer = 0f;
             _brambleLeechCooldown = 0f;
+            _fairyBootDistAccum = 0f;
+            _fairyBootPosInit = false;
+            _chaliceBoltCooldown = 0f;
+            _cursedBurstCooldown = 0f;
             _tackleDistAccum = 0f;
             _tacklePosInitialized = false;
             _mirageClones.Clear();
@@ -547,6 +595,14 @@ namespace RedHoodSurvivor
             if (isCrit)
             {
                 dmg *= CritDamageMultiplier;
+                if (target != null && _relics.Contains(RelicKind.RelicFrostHeart))
+                {
+                    target.ApplyFrostFreeze(target.IsBoss ? 0.32f : 1.15f);
+                }
+            }
+            if (target != null && _relics.Contains(RelicKind.RelicCursedBlade))
+            {
+                target.ApplyBleed(18f * DamageMultiplier, 3.5f);
             }
             return dmg;
         }
@@ -583,8 +639,23 @@ namespace RedHoodSurvivor
 
         public void TryProcChainLightning(WolfEntity primaryTarget, float hitDmg)
         {
-            if (!_relics.Contains(RelicKind.RelicChainLightning) || primaryTarget == null) return;
-            if (Random.value > 0.28f || EnemyManager.Instance == null) return;
+            if (primaryTarget == null || EnemyManager.Instance == null) return;
+
+            // Stage 3 RelicBloodChalice: Crimson Sky Bolt while Awakened
+            if (_relics.Contains(RelicKind.RelicBloodChalice) && GameLoop.Instance != null && GameLoop.Instance.IsAwakened && _chaliceBoltCooldown <= 0f)
+            {
+                _chaliceBoltCooldown = 0.28f;
+                Vector3 strike = primaryTarget.transform.position;
+                if (FeelAndVfxManager.Instance != null)
+                {
+                    FeelAndVfxManager.Instance.PlayChainLightningArc(strike + Vector3.up * 8.6f, strike + Vector3.up * 0.15f, Palette.RuinsEclipse, true);
+                    FeelAndVfxManager.Instance.PlayImpactCrown(strike, 0.5f, 2.8f, 1.35f, Palette.RuinsEclipse, Palette.RuinsRuneGold, 0.22f);
+                }
+                DamageInRadiusNoRecurse(strike, 2.5f * AreaMultiplier, 44f * DamageMultiplier, 5f);
+            }
+
+            if (!_relics.Contains(RelicKind.RelicChainLightning)) return;
+            if (Random.value > 0.28f) return;
 
             Vector3 center = primaryTarget.transform.position;
             if (FeelAndVfxManager.Instance != null)
@@ -689,6 +760,9 @@ namespace RedHoodSurvivor
                 if (_gluttonTimer <= 0f) _gluttonStacks = 0;
             }
             if (_brambleLeechCooldown > 0f) _brambleLeechCooldown -= dt;
+            if (_chaliceBoltCooldown > 0f) _chaliceBoltCooldown -= dt;
+            if (_cursedBurstCooldown > 0f) _cursedBurstCooldown -= dt;
+            if (_relics.Contains(RelicKind.RelicFairyBoots)) UpdateFairyBootsTrail(dt);
             if (_mirageClones.Count > 0) UpdateMirageClones(dt);
 
             if (PunchLevel > 0)
@@ -1726,6 +1800,122 @@ namespace RedHoodSurvivor
                 }
             }
             return best;
+        }
+
+        void DamageInRadiusNoRecurse(Vector3 origin, float radius, float dmg, float kb, DamageSourceId source = DamageSourceId.RelicsAndEnv)
+        {
+            if (EnemyManager.Instance == null) return;
+            var wolves = EnemyManager.Instance.ActiveWolves;
+            for (int i = wolves.Count - 1; i >= 0; i--)
+            {
+                if (i >= wolves.Count) continue;
+                var w = wolves[i];
+                if (w == null || w.IsDead) continue;
+                Vector3 delta = w.transform.position - origin;
+                delta.y = 0f;
+                if (delta.sqrMagnitude <= (radius + w.HitRadius) * (radius + w.HitRadius))
+                {
+                    Vector3 pushDir = delta.sqrMagnitude > 0.001f ? delta.normalized : Vector3.forward;
+                    w.ApplyDamage(dmg, pushDir, kb, true, false, source);
+                }
+            }
+        }
+
+        void UpdateFairyBootsTrail(float dt)
+        {
+            Vector3 cur = transform.position;
+            cur.y = 0f;
+            if (!_fairyBootPosInit)
+            {
+                _lastFairyBootPos = cur;
+                _fairyBootPosInit = true;
+                return;
+            }
+            float d = Vector3.Distance(cur, _lastFairyBootPos);
+            _lastFairyBootPos = cur;
+            _fairyBootDistAccum += d;
+            if (_fairyBootDistAccum >= 2.65f)
+            {
+                _fairyBootDistAccum = 0f;
+                Vector3 back = _player != null && _player.Velocity.sqrMagnitude > 0.1f
+                    ? -_player.Velocity.normalized
+                    : -transform.forward;
+                Vector3 vortexPos = cur + back * 1.15f;
+                float r = 2.6f * AreaMultiplier;
+                if (FeelAndVfxManager.Instance != null)
+                {
+                    FeelAndVfxManager.Instance.PlayVortexBurst(vortexPos, r * 1.1f, Palette.AccentHeal, Palette.AccentWind, 0.38f);
+                    FeelAndVfxManager.Instance.PlayTurbulentRibbonSwirl(vortexPos + Vector3.up * 0.45f, Palette.AccentHeal, Palette.AccentWind, 5, r * 0.45f, 0.9f, 1.95f);
+                }
+                DamageInRadiusNoRecurse(vortexPos, r, 34f * DamageMultiplier, 7.5f * KnockbackMultiplier);
+            }
+        }
+
+        public void TriggerGrannyJamNova(Vector3 center)
+        {
+            float r = 5.2f * AreaMultiplier;
+            TriggerAreaBurst(center, r, 96f * DamageMultiplier, Palette.RedHoodPrimary, 14f * KnockbackMultiplier, DamageSourceId.RelicsAndEnv, true);
+        }
+
+        public void FireAuroraFrostLances(Vector3 origin)
+        {
+            const int count = 8;
+            float dmg = 54f * DamageMultiplier;
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 dir = Quaternion.Euler(0f, i * (360f / count), 0f) * Vector3.forward;
+                var proj = _projPool.Get();
+                proj.SetupLinear(ProjectileMode.SilverDagger, origin + dir * 0.7f, dir, 22f, dmg, 7f, 0.78f * AreaMultiplier, 1.4f, 0, true, ReleaseProj, 5);
+            }
+            if (FeelAndVfxManager.Instance != null)
+            {
+                FeelAndVfxManager.Instance.PlayFrostNovaEruption(origin, 2.8f);
+            }
+        }
+
+        public void TriggerFrostHeartShatter(Vector3 pos)
+        {
+            float r = 2.9f * AreaMultiplier;
+            if (FeelAndVfxManager.Instance != null)
+            {
+                FeelAndVfxManager.Instance.PlayShockwaveRing(pos, 0.5f, r * 1.95f, Palette.FrostCrystal, Palette.VfxCoreWhite, 0.22f);
+                FeelAndVfxManager.Instance.PlayDirectionalSparks(pos + Vector3.up * 0.5f, Vector3.zero, Palette.FrostCrystal, 10, 1.1f, 0.95f, 2.15f);
+            }
+            DamageInRadiusNoRecurse(pos, r, 38f * DamageMultiplier, 6f);
+        }
+
+        public void TriggerBloodChaliceFinale(Vector3 center)
+        {
+            float r = 6.6f * AreaMultiplier;
+            TriggerAreaBurst(center, r, 145f * DamageMultiplier, Palette.RuinsEclipse, 18f * KnockbackMultiplier, DamageSourceId.RelicsAndEnv, true);
+        }
+
+        public void TriggerCursedBloodBurst(Vector3 pos)
+        {
+            if (_cursedBurstCooldown > 0f) return;
+            _cursedBurstCooldown = 0.14f;
+            float r = 3.1f * AreaMultiplier;
+            if (FeelAndVfxManager.Instance != null)
+            {
+                FeelAndVfxManager.Instance.PlayShockwaveRing(pos, 0.5f, r * 1.9f, Palette.AccentDanger, Palette.RuinsEclipse, 0.22f);
+                FeelAndVfxManager.Instance.PlayDirectionalSparks(pos + Vector3.up * 0.55f, Vector3.zero, Palette.AccentDanger, 10, 1.15f, 1.0f, 2.15f);
+            }
+            if (EnemyManager.Instance == null) return;
+            var wolves = EnemyManager.Instance.ActiveWolves;
+            float dmg = 48f * DamageMultiplier;
+            for (int i = wolves.Count - 1; i >= 0; i--)
+            {
+                if (i >= wolves.Count) continue;
+                var w = wolves[i];
+                if (w == null || w.IsDead) continue;
+                Vector3 d = w.transform.position - pos;
+                d.y = 0f;
+                if (d.sqrMagnitude <= (r + w.HitRadius) * (r + w.HitRadius))
+                {
+                    w.ApplyBleed(16f * DamageMultiplier, 3.0f);
+                    w.ApplyDamage(dmg, d.sqrMagnitude > 0.01f ? d.normalized : Vector3.forward, 5.5f);
+                }
+            }
         }
 
         void DamageInRadius(Vector3 origin, float radius, float dmg, float kb, DamageSourceId source = DamageSourceId.RelicsAndEnv)

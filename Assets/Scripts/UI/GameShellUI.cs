@@ -37,12 +37,10 @@ namespace RedHoodSurvivor
         private TextMeshProUGUI _titlePrompt;
         private TextMeshProUGUI _goalTimerText;
         private TextMeshProUGUI _levelText;
-        private TextMeshProUGUI _hudRerollText;
         private TextMeshProUGUI _hpLabelText;
         private TextMeshProUGUI _xpLabelText;
         private TextMeshProUGUI _spiritLabelText;
         private TextMeshProUGUI _statsText;
-        private TextMeshProUGUI _buildSummaryText;
         private TextMeshProUGUI _bossNameText;
         private GameObject _bossBarGroup;
         private UnityEngine.UI.Image _bossBarFill;
@@ -54,8 +52,6 @@ namespace RedHoodSurvivor
 
         // Expedition Prep & High-Score Hub UI
         private TextMeshProUGUI _hubTitleText;
-        private UnityEngine.UI.Button _hubLangBtn;
-        private TextMeshProUGUI _hubLangLabel;
         private TextMeshProUGUI _hubHeaderStatsText;
         private TextMeshProUGUI _stageHdrText;
         private readonly UnityEngine.UI.Button[] _stageButtons = new UnityEngine.UI.Button[3];
@@ -71,7 +67,6 @@ namespace RedHoodSurvivor
         private readonly UnityEngine.UI.Image[] _diffCardAccents = new UnityEngine.UI.Image[3];
         private readonly TextMeshProUGUI[] _diffCardTitles = new TextMeshProUGUI[3];
         private readonly TextMeshProUGUI[] _diffCardBadges = new TextMeshProUGUI[3];
-        private TextMeshProUGUI _hubDiffDetailText;
         private readonly TextMeshProUGUI[] _recordValueTexts = new TextMeshProUGUI[6];
         private UnityEngine.UI.Button _departBtn;
         private UnityEngine.UI.Image _departBtnBg;
@@ -85,6 +80,7 @@ namespace RedHoodSurvivor
         private readonly UnityEngine.UI.Button[] _choiceButtons = new UnityEngine.UI.Button[3];
         private readonly TextMeshProUGUI[] _choiceCategories = new TextMeshProUGUI[3];
         private readonly TextMeshProUGUI[] _choiceTitles = new TextMeshProUGUI[3];
+        private readonly RectTransform[] _choiceDescBoxes = new RectTransform[3];
         private readonly TextMeshProUGUI[] _choiceDescs = new TextMeshProUGUI[3];
         private readonly TextMeshProUGUI[] _choiceSynergies = new TextMeshProUGUI[3];
         private readonly UnityEngine.UI.Image[] _choiceAccents = new UnityEngine.UI.Image[3];
@@ -295,7 +291,6 @@ namespace RedHoodSurvivor
             if (_titleHeadingText != null) _titleHeadingText.text = L10n.Get("ui.title.main", "修羅ずきん");
             if (_titleSubText != null) _titleSubText.text = L10n.Get("ui.title.sub", "LITTLE RED RAMPAGE");
             if (_hubTitleText != null) _hubTitleText.text = L10n.Get("ui.hub.title", "出撃準備");
-            if (_hubLangLabel != null) _hubLangLabel.text = L10n.Get("ui.hub.lang_btn", "日本語 / EN");
             if (_recHdrText != null) _recHdrText.text = L10n.Get("ui.hub.rec_hdr", "歴代ハイスコア・討伐戦績");
 
             for (int i = 0; i < 6; i++)
@@ -339,8 +334,6 @@ namespace RedHoodSurvivor
 
             RefreshPromptHints();
             RefreshOptionsUI();
-            RefreshHudRerollBadge();
-            UpdateBuildSummary();
 
             var loop = GameLoop.Instance;
             if (loop != null)
@@ -411,17 +404,14 @@ namespace RedHoodSurvivor
                         StartCoroutine(TransitionAndStartRun());
                     }
                 }
-                if (Gamepad.current != null)
+                if (Gamepad.current != null && Gamepad.current.buttonWest.wasPressedThisFrame)
                 {
-                    if (Gamepad.current.leftShoulder.wasPressedThisFrame) FindAnyObjectByType<RedHoodAnimator>()?.RotateHubPreview(-45f);
-                    else if (Gamepad.current.rightShoulder.wasPressedThisFrame) FindAnyObjectByType<RedHoodAnimator>()?.RotateHubPreview(45f);
-                    else if (Gamepad.current.buttonWest.wasPressedThisFrame) OpenOptionsModal(fromHub: true);
+                    OpenOptionsModal(fromHub: true);
                 }
             }
             else if (loop.State == RunState.Playing)
             {
                 UpdateHudTimer(loop);
-                UpdateBuildSummary();
                 UpdateStatusVignette(loop);
             }
             else if (loop.State == RunState.LevelUp)
@@ -836,11 +826,6 @@ namespace RedHoodSurvivor
                 }
             }
 
-            if (_hubDiffDetailText != null)
-            {
-                _hubDiffDetailText.text = $"{stageMeta.Name}: {stageMeta.GimmickSummary}\n{selectedMeta.Name}: {selectedMeta.RuleSummary}";
-            }
-
             // 6 High-Score & Career Record Cards
             if (_recordValueTexts[0] != null) _recordValueTexts[0].text = $"{p.bestScore:N0}";
             if (_recordValueTexts[1] != null) _recordValueTexts[1].text = L10n.Format("ui.hub.unit_kills", "{0} 体", $"{p.bestKills:N0}");
@@ -886,30 +871,19 @@ namespace RedHoodSurvivor
             if (_departBtnLabel != null)
             {
                 string ctaHint = _usingGamepad ? "(A)" : "(SPACE)";
-                _departBtnLabel.text = selectedMode switch
-                {
-                    DifficultyMode.CrimsonMoonHard => L10n.Format("ui.hub.depart_stage_hard", "【紅月】{0} へ出撃！ {1}", stageMeta.Name, ctaHint),
-                    DifficultyMode.Endless => L10n.Format("ui.hub.depart_stage_endless", "【無限】{0} へ挑戦！ {1}", stageMeta.Name, ctaHint),
-                    _ => L10n.Format("ui.hub.depart_stage_normal", "{0} へ出発！ {1}", stageMeta.Name, ctaHint)
-                };
+                _departBtnLabel.text = L10n.Format("ui.hub.depart_simple", "出発！ {0}", ctaHint);
             }
         }
 
         void UpdateHudTimer(GameLoop loop)
         {
-            var stageMeta = MetaProgressionDatabase.GetStage(loop.ActiveStage);
-            string sigilTag = loop.IsInBloodSigil ? L10n.Get("ui.hud.sigil_buff", "  ★魔力陣+20%") : "";
-
             if (_goalTimerText != null)
             {
                 if (loop.IsEndlessMode)
                 {
                     int emin = Mathf.FloorToInt(loop.ElapsedSeconds / 60f);
                     int esec = Mathf.FloorToInt(loop.ElapsedSeconds % 60f);
-                    _goalTimerText.text = L10n.Format(
-                        "ui.hud.goal_endless",
-                        "【エンドレス · LOOP {0}】 {1:00}:{2:00}  ｜  {3}{4}",
-                        loop.EndlessLoopCount, emin, esec, stageMeta.ShortTag, sigilTag);
+                    _goalTimerText.text = $"{emin:00}:{esec:00}";
                     _goalTimerText.color = loop.IsInBloodSigil ? Palette.AccentAura : Palette.AccentEvoGold;
                 }
                 else
@@ -918,12 +892,7 @@ namespace RedHoodSurvivor
                     int min = Mathf.FloorToInt(rem / 60f);
                     int sec = Mathf.FloorToInt(rem % 60f);
                     bool hard = loop.ActiveDifficulty == DifficultyMode.CrimsonMoonHard;
-                    string prefix = hard
-                        ? L10n.Get("ui.hud.hard_prefix", "【紅月】 ")
-                        : $"[{stageMeta.ShortTag}] ";
-                    _goalTimerText.text = loop.BossSpawned
-                        ? L10n.Format("ui.hud.goal_boss", "{0}目標：大ボスを撃破せよ！", prefix) + sigilTag
-                        : L10n.Format("ui.hud.goal_survive", "{0}生存目標 {1:00}:{2:00}  ｜  大ボスを倒せ", prefix, min, sec) + sigilTag;
+                    _goalTimerText.text = $"{min:00}:{sec:00}";
                     _goalTimerText.color = loop.IsInBloodSigil ? Palette.AccentAura : (hard ? Palette.AccentEvoGold : Palette.UiText);
                 }
             }
@@ -962,8 +931,6 @@ namespace RedHoodSurvivor
             }
             else if (state == RunState.Playing)
             {
-                UpdateBuildSummary();
-                RefreshHudRerollBadge();
                 if (GameLoop.Instance != null) UpdateHudTimer(GameLoop.Instance);
             }
             else if (state == RunState.Won || state == RunState.Lost)
@@ -1079,27 +1046,9 @@ namespace RedHoodSurvivor
 
         void OnChoicesChanged()
         {
-            RefreshHudRerollBadge();
             if (GameLoop.Instance != null && GameLoop.Instance.State == RunState.LevelUp)
             {
                 PopulateLevelUpCards();
-            }
-        }
-
-        void RefreshHudRerollBadge()
-        {
-            if (_hudRerollText == null || GameLoop.Instance == null) return;
-            _hudRerollText.text = L10n.Format("ui.hud.reroll_badge", "リロール残 {0}", GameLoop.Instance.RerollsRemaining);
-            _hudRerollText.color = GameLoop.Instance.RerollsRemaining > 0 ? Palette.AccentMikiri : Palette.UiTextMuted;
-        }
-
-        void UpdateBuildSummary()
-        {
-            if (_buildSummaryText == null) return;
-            var combat = FindAnyObjectByType<AutoAttackController>();
-            if (combat != null)
-            {
-                _buildSummaryText.text = combat.GetBuildSummaryText();
             }
         }
 
@@ -1148,7 +1097,7 @@ namespace RedHoodSurvivor
         {
             if (_statsText != null)
             {
-                _statsText.text = L10n.Format("ui.hud.stats", "撃破 {0}   ｜   見切り {1}", kills, mikiri);
+                _statsText.text = L10n.Format("ui.hud.kills_only", "撃破 {0}", kills);
             }
         }
 
@@ -1230,18 +1179,21 @@ namespace RedHoodSurvivor
             if (_luHeaderText != null)
             {
                 _luHeaderText.text = opening
-                    ? L10n.Get("ui.lu.opening_header", "最初の相棒を選べ！ 開幕武器選択 (1 / 2 / 3)")
+                    ? L10n.Get("ui.lu.opening_header_short", "武器選択")
                     : L10n.Format("ui.lu.normal_header", "レベル {0}！ 強化を選択 (1 / 2 / 3)", loop.Level);
                 _luHeaderText.color = opening ? Palette.AccentEvoGold : Palette.AccentXP;
+                Stretch(
+                    _luHeaderText.rectTransform,
+                    opening ? new Vector2(0.04f, 0.12f) : new Vector2(0.04f, 0.44f),
+                    new Vector2(0.96f, 0.92f));
             }
             if (_luSubHeaderText != null)
             {
-                string rerollHint = _usingGamepad
-                    ? L10n.Get("ui.lu.reroll_hint_pad", "[Y] ボタン")
-                    : L10n.Get("ui.lu.reroll_hint_kb", "[R] キー");
-                _luSubHeaderText.text = opening
-                    ? L10n.Format("ui.lu.opening_sub", "選んだ武器でサバイバル開始！ 気に入らなければ {0} または下のボタンで引き直し可能", rerollHint)
-                    : L10n.Get("ui.lu.normal_sub", "LV5武器 ＋ 対応パッシブを揃えて宝箱を開けると超強力な進化武器が覚醒！");
+                _luSubHeaderText.gameObject.SetActive(!opening);
+                if (!opening)
+                {
+                    _luSubHeaderText.text = L10n.Get("ui.lu.normal_sub", "LV5武器 ＋ 対応パッシブを揃えて宝箱を開けると超強力な進化武器が覚醒！");
+                }
             }
 
             var combat = FindAnyObjectByType<AutoAttackController>();
@@ -1256,59 +1208,79 @@ namespace RedHoodSurvivor
                     _choiceButtons[i].gameObject.SetActive(true);
                     if (_choiceCategories[i] != null)
                     {
-                        string kindTag = opt.IsWeapon
-                            ? L10n.Get("ui.lu.kind_weapon", "武器")
-                            : L10n.Get("ui.lu.kind_passive", "パッシブ");
-                        string stateTag = opening
-                            ? L10n.Get("ui.lu.state_starter", "初期相棒")
-                            : (opt.IsOwned
+                        _choiceCategories[i].gameObject.SetActive(!opening);
+                        if (!opening)
+                        {
+                            string kindTag = opt.IsWeapon
+                                ? L10n.Get("ui.lu.kind_weapon", "武器")
+                                : L10n.Get("ui.lu.kind_passive", "パッシブ");
+                            string stateTag = opt.IsOwned
                                 ? L10n.Format("ui.lu.state_upgrade", "LV {0} 強化", opt.NextLevel)
-                                : L10n.Get("ui.lu.state_new", "新規習得！"));
-                        _choiceCategories[i].text = L10n.Format("ui.lu.cat_fmt", "【{0}  ｜  {1}】", kindTag, stateTag);
-                        _choiceCategories[i].color = opt.IsOwned ? Palette.AccentXP : (opt.IsWeapon ? Palette.AccentEvoGold : Palette.AccentMikiri);
+                                : L10n.Get("ui.lu.state_new", "新規習得！");
+                            _choiceCategories[i].text = L10n.Format("ui.lu.cat_fmt", "【{0}  ｜  {1}】", kindTag, stateTag);
+                            _choiceCategories[i].color = opt.IsOwned ? Palette.AccentXP : (opt.IsWeapon ? Palette.AccentEvoGold : Palette.AccentMikiri);
+                        }
                     }
+
+                    Stretch(
+                        _choiceTitles[i].rectTransform,
+                        opening ? new Vector2(0.06f, 0.65f) : new Vector2(0.06f, 0.56f),
+                        opening ? new Vector2(0.94f, 0.85f) : new Vector2(0.94f, 0.76f));
                     _choiceTitles[i].text = opening
                         ? $"[{i + 1}]  {meta.Name}"
                         : $"[{i + 1}]  {meta.Name} (LV {opt.NextLevel})";
+
+                    if (_choiceDescBoxes[i] != null)
+                    {
+                        Stretch(
+                            _choiceDescBoxes[i],
+                            opening ? new Vector2(0.06f, 0.12f) : new Vector2(0.06f, 0.24f),
+                            opening ? new Vector2(0.94f, 0.60f) : new Vector2(0.94f, 0.53f));
+                    }
                     _choiceDescs[i].text = meta.Description;
 
-                    string liveHint;
-                    if (meta.IsWeapon)
+                    if (_choiceSynergies[i] != null)
                     {
-                        var partner = WeaponDatabase.Get(meta.SynergyPartner);
-                        liveHint = opening
-                            ? L10n.Format("ui.synergy.pair", "進化ペア：＋ {0}  →  {1}", partner.Name, meta.EvolvedName)
-                            : (opt.IsSynergyMatch
-                                ? L10n.Format("ui.synergy.active", "シナジー成立！（＋ {0}）", partner.Name)
-                                : L10n.Format("ui.synergy.req", "進化条件：＋ {0}", partner.Name));
-                    }
-                    else
-                    {
-                        WeaponDatabase.GetPartnerWeaponsForPassive(meta.Kind, passivePartners);
-                        string sep = L10n.Get("ui.synergy.sep", "／");
-                        string names = "";
-                        for (int p = 0; p < passivePartners.Count; p++)
+                        _choiceSynergies[i].gameObject.SetActive(!opening);
+                        if (!opening)
                         {
-                            var pw = passivePartners[p];
-                            if (opt.IsSynergyMatch && combat != null && combat.GetLevel(pw.Kind) <= 0) continue;
-                            if (names.Length > 0) names += sep;
-                            names += pw.Name;
-                        }
-                        if (string.IsNullOrEmpty(names))
-                        {
-                            for (int p = 0; p < passivePartners.Count; p++)
+                            string liveHint;
+                            if (meta.IsWeapon)
                             {
-                                if (names.Length > 0) names += sep;
-                                names += passivePartners[p].Name;
+                                var partner = WeaponDatabase.Get(meta.SynergyPartner);
+                                liveHint = opt.IsSynergyMatch
+                                    ? L10n.Format("ui.synergy.active", "シナジー成立！（＋ {0}）", partner.Name)
+                                    : L10n.Format("ui.synergy.req", "進化条件：＋ {0}", partner.Name);
                             }
-                        }
-                        liveHint = opt.IsSynergyMatch
-                            ? L10n.Format("ui.synergy.active", "シナジー成立！（＋ {0}）", names)
-                            : L10n.Format("ui.synergy.req", "進化条件：＋ {0}", names);
-                    }
+                            else
+                            {
+                                WeaponDatabase.GetPartnerWeaponsForPassive(meta.Kind, passivePartners);
+                                string sep = L10n.Get("ui.synergy.sep", "／");
+                                string names = "";
+                                for (int p = 0; p < passivePartners.Count; p++)
+                                {
+                                    var pw = passivePartners[p];
+                                    if (opt.IsSynergyMatch && combat != null && combat.GetLevel(pw.Kind) <= 0) continue;
+                                    if (names.Length > 0) names += sep;
+                                    names += pw.Name;
+                                }
+                                if (string.IsNullOrEmpty(names))
+                                {
+                                    for (int p = 0; p < passivePartners.Count; p++)
+                                    {
+                                        if (names.Length > 0) names += sep;
+                                        names += passivePartners[p].Name;
+                                    }
+                                }
+                                liveHint = opt.IsSynergyMatch
+                                    ? L10n.Format("ui.synergy.active", "シナジー成立！（＋ {0}）", names)
+                                    : L10n.Format("ui.synergy.req", "進化条件：＋ {0}", names);
+                            }
 
-                    _choiceSynergies[i].text = liveHint;
-                    _choiceSynergies[i].color = opt.IsSynergyMatch ? Palette.AccentEvoGold : Palette.UiTextMuted;
+                            _choiceSynergies[i].text = liveHint;
+                            _choiceSynergies[i].color = opt.IsSynergyMatch ? Palette.AccentEvoGold : Palette.UiTextMuted;
+                        }
+                    }
                     _choiceAccents[i].color = opt.Accent;
                 }
                 else
@@ -1388,8 +1360,6 @@ namespace RedHoodSurvivor
         public void CloseChestModal()
         {
             if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayUiClick();
-            UpdateBuildSummary();
-            RefreshHudRerollBadge();
             GameLoop.Instance?.CloseChestReward();
         }
 
@@ -1564,14 +1534,14 @@ namespace RedHoodSurvivor
             // 2. Gameplay HUD
             _hudPanel = CreatePanel("HudPanel", transform, Vector2.zero, Vector2.one, new Color(0f, 0f, 0f, 0f), false, false);
 
-            var goalBox = CreatePanel("GoalBox", _hudPanel.transform, new Vector2(0.29f, 0.905f), new Vector2(0.67f, 0.97f), Palette.UiPanel, true, false);
-            _goalTimerText = CreateStyledText("GoalText", goalBox.transform, L10n.Format("ui.hud.goal_survive", "{0}生存目標 {1:00}:{2:00}  ｜  大ボスを倒せ", "", 3, 0), 23f, Palette.UiText, TextAlignmentOptions.Center);
+            var goalBox = CreatePanel("GoalBox", _hudPanel.transform, new Vector2(0.42f, 0.905f), new Vector2(0.58f, 0.97f), Palette.UiPanel, true, false);
+            _goalTimerText = CreateStyledText("GoalText", goalBox.transform, "03:00", 28f, Palette.UiText, TextAlignmentOptions.Center);
             _goalTimerText.enableAutoSizing = true;
-            _goalTimerText.fontSizeMin = 14f;
-            _goalTimerText.fontSizeMax = 23f;
-            Stretch(_goalTimerText.rectTransform, new Vector2(0.03f, 0.05f), new Vector2(0.97f, 0.95f));
+            _goalTimerText.fontSizeMin = 18f;
+            _goalTimerText.fontSizeMax = 28f;
+            Stretch(_goalTimerText.rectTransform, new Vector2(0.06f, 0.08f), new Vector2(0.94f, 0.92f));
 
-            _bossBarGroup = CreatePanel("BossBarGroup", _hudPanel.transform, new Vector2(0.29f, 0.835f), new Vector2(0.67f, 0.895f), Palette.UiPanel, true, false);
+            _bossBarGroup = CreatePanel("BossBarGroup", _hudPanel.transform, new Vector2(0.31f, 0.835f), new Vector2(0.69f, 0.895f), Palette.UiPanel, true, false);
             _bossBarFill = CreateBar("BossBarFill", _bossBarGroup.transform, new Vector2(0.02f, 0.15f), new Vector2(0.98f, 0.48f), Palette.AccentDanger);
             _bossNameText = CreateStyledText("BossName", _bossBarGroup.transform, L10n.Get("ui.hud.boss_fallback", "ボス"), 20f, Palette.AccentXP, TextAlignmentOptions.Center);
             _bossNameText.enableAutoSizing = true;
@@ -1582,13 +1552,7 @@ namespace RedHoodSurvivor
 
             var leftCard = CreatePanel("StatusCard", _hudPanel.transform, new Vector2(0.02f, 0.79f), new Vector2(0.27f, 0.97f), Palette.UiPanel, true, false);
             _levelText = CreateStyledText("LevelText", leftCard.transform, "LV 1", 28f, Palette.AccentXP, TextAlignmentOptions.Left);
-            Stretch(_levelText.rectTransform, new Vector2(0.06f, 0.72f), new Vector2(0.50f, 0.96f));
-
-            _hudRerollText = CreateStyledText("HudRerollText", leftCard.transform, L10n.Format("ui.hud.reroll_badge", "リロール残 {0}", 3), 16f, Palette.AccentMikiri, TextAlignmentOptions.Right);
-            _hudRerollText.enableAutoSizing = true;
-            _hudRerollText.fontSizeMin = 12f;
-            _hudRerollText.fontSizeMax = 16f;
-            Stretch(_hudRerollText.rectTransform, new Vector2(0.48f, 0.72f), new Vector2(0.94f, 0.96f));
+            Stretch(_levelText.rectTransform, new Vector2(0.06f, 0.72f), new Vector2(0.94f, 0.96f));
 
             _hpLabelText = CreateStyledText("HpLabel", leftCard.transform, L10n.Get("ui.hud.hp", "HP"), 18f, Palette.UiTextMuted, TextAlignmentOptions.Left);
             _hpLabelText.enableAutoSizing = true;
@@ -1613,18 +1577,12 @@ namespace RedHoodSurvivor
             _spiritFill = CreateBar("SpiritFill", leftCard.transform, new Vector2(0.23f, 0.10f), new Vector2(0.94f, 0.25f), Palette.AccentMikiri);
             _spiritFill.fillAmount = 0f;
 
-            var rightCard = CreatePanel("StatsCard", _hudPanel.transform, new Vector2(0.69f, 0.79f), new Vector2(0.98f, 0.97f), Palette.UiPanel, true, false);
-            _statsText = CreateStyledText("StatsText", rightCard.transform, L10n.Format("ui.hud.stats", "撃破 {0}   ｜   見切り {1}", 0, 0), 22f, Palette.UiText, TextAlignmentOptions.Right);
+            var rightCard = CreatePanel("StatsCard", _hudPanel.transform, new Vector2(0.81f, 0.905f), new Vector2(0.98f, 0.97f), Palette.UiPanel, true, false);
+            _statsText = CreateStyledText("StatsText", rightCard.transform, L10n.Format("ui.hud.kills_only", "撃破 {0}", 0), 24f, Palette.UiText, TextAlignmentOptions.Center);
             _statsText.enableAutoSizing = true;
-            _statsText.fontSizeMin = 14f;
-            _statsText.fontSizeMax = 22f;
-            Stretch(_statsText.rectTransform, new Vector2(0.05f, 0.62f), new Vector2(0.95f, 0.94f));
-
-            _buildSummaryText = CreateStyledText("BuildSummaryText", rightCard.transform, "", 16f, Palette.AccentXP, TextAlignmentOptions.Left);
-            _buildSummaryText.enableAutoSizing = true;
-            _buildSummaryText.fontSizeMin = 12f;
-            _buildSummaryText.fontSizeMax = 16f;
-            Stretch(_buildSummaryText.rectTransform, new Vector2(0.05f, 0.08f), new Vector2(0.95f, 0.60f));
+            _statsText.fontSizeMin = 15f;
+            _statsText.fontSizeMax = 24f;
+            Stretch(_statsText.rectTransform, new Vector2(0.06f, 0.08f), new Vector2(0.94f, 0.92f));
 
             // Milestone Banner
             _bannerText = CreateStyledText("MilestoneBanner", transform, "", 56f, Palette.AccentXP, TextAlignmentOptions.Center);
@@ -1676,6 +1634,7 @@ namespace RedHoodSurvivor
                 _choiceTitles[i] = cTitle;
 
                 var descBox = CreatePanel($"ChoiceDescBox_{i}", card.transform, new Vector2(0.06f, 0.24f), new Vector2(0.94f, 0.53f), Palette.UiPanel, true, false);
+                _choiceDescBoxes[i] = descBox.GetComponent<RectTransform>();
                 var cDesc = CreateStyledText($"ChoiceDesc_{i}", descBox.transform, "", 18f, Palette.UiText, TextAlignmentOptions.Center);
                 cDesc.enableAutoSizing = true;
                 cDesc.fontSizeMin = 13f;
@@ -1752,7 +1711,7 @@ namespace RedHoodSurvivor
             Stretch(_pauseTitleText.rectTransform, new Vector2(0.1f, 0.82f), new Vector2(0.9f, 0.96f));
 
             CreateUiButtonWithLabel("ResumeBtn", pauseBox.transform, L10n.Get("ui.pause.resume", "ゲーム再開"), new Vector2(0.14f, 0.62f), new Vector2(0.86f, 0.76f), Color.Lerp(Palette.UiPanelLight, Palette.AccentHeal, 0.36f), Palette.UiText, 26f, () => GameLoop.Instance?.TogglePause(), out _pauseResumeLabel);
-            CreateUiButtonWithLabel("PauseOptionsBtn", pauseBox.transform, L10n.Get("ui.pause.options", "オプション設定"), new Vector2(0.14f, 0.44f), new Vector2(0.86f, 0.58f), Color.Lerp(Palette.UiPanelLight, Palette.AccentMikiri, 0.32f), Palette.UiText, 26f, () => OpenOptionsModal(fromHub: false), out _pauseOptionsLabel);
+            CreateUiButtonWithLeadingIcon("PauseOptionsBtn", pauseBox.transform, UiSpriteFactory.GearGlyph(), 26f, L10n.Get("ui.pause.options", "オプション設定"), new Vector2(0.14f, 0.44f), new Vector2(0.86f, 0.58f), Color.Lerp(Palette.UiPanelLight, Palette.AccentMikiri, 0.32f), Palette.UiText, 26f, () => OpenOptionsModal(fromHub: false), out _pauseOptionsLabel);
             CreateUiButtonWithLabel("PauseHubBtn", pauseBox.transform, L10n.Get("ui.pause.hub", "出撃準備・戦績へ"), new Vector2(0.14f, 0.26f), new Vector2(0.86f, 0.40f), Color.Lerp(Palette.UiPanelLight, Palette.AccentChest, 0.36f), Palette.UiText, 26f, () => GameLoop.Instance?.ReturnToHub(), out _pauseHubLabel);
             CreateUiButtonWithLabel("RestartBtn", pauseBox.transform, L10n.Get("ui.pause.restart", "最初からやり直す"), new Vector2(0.14f, 0.08f), new Vector2(0.86f, 0.22f), Palette.RedHoodPrimary, Palette.UiText, 26f, () => GameLoop.Instance?.PlayAgainImmediate(), out _pauseRestartLabel);
 
@@ -2042,37 +2001,19 @@ namespace RedHoodSurvivor
         {
             _hubPanel = CreatePanel("HubPanel", transform, Vector2.zero, Vector2.one, new Color(0f, 0f, 0f, 0f), false, false);
 
-            // Top-left header framing the 3D protagonist showcase + quick JP/EN toggle
-            var leftTop = CreatePanel("HubLeftTop", _hubPanel.transform, new Vector2(0.02f, 0.84f), new Vector2(0.38f, 0.96f), Palette.UiPanel, true, false);
+            // Top-left header framing the 3D protagonist showcase
+            var leftTop = CreatePanel("HubLeftTop", _hubPanel.transform, new Vector2(0.02f, 0.84f), new Vector2(0.35f, 0.96f), Palette.UiPanel, true, false);
             _hubTitleText = CreateStyledText("HubTitle", leftTop.transform, L10n.Get("ui.hub.title", "出撃準備"), 28f, Palette.AccentXP, TextAlignmentOptions.Left);
             _hubTitleText.enableAutoSizing = true;
             _hubTitleText.fontSizeMin = 16f;
             _hubTitleText.fontSizeMax = 28f;
-            Stretch(_hubTitleText.rectTransform, new Vector2(0.06f, 0.50f), new Vector2(0.67f, 0.94f));
-
-            var hubLangBg = CreateUiButtonWithLabel(
-                "HubLangBtn",
-                leftTop.transform,
-                L10n.Get("ui.hub.lang_btn", "日本語 / EN"),
-                new Vector2(0.69f, 0.54f),
-                new Vector2(0.96f, 0.90f),
-                Color.Lerp(Palette.UiPanelLight, Palette.AccentEvoGold, 0.28f),
-                Palette.UiText,
-                16f,
-                () => GameSettings.ToggleLanguage(),
-                out _hubLangLabel);
-            _hubLangBtn = hubLangBg.GetComponent<UnityEngine.UI.Button>();
+            Stretch(_hubTitleText.rectTransform, new Vector2(0.06f, 0.50f), new Vector2(0.94f, 0.94f));
 
             _hubHeaderStatsText = CreateStyledText("HubHeaderStats", leftTop.transform, "", 19f, Palette.UiText, TextAlignmentOptions.Left);
             _hubHeaderStatsText.enableAutoSizing = true;
             _hubHeaderStatsText.fontSizeMin = 13f;
             _hubHeaderStatsText.fontSizeMax = 19f;
             Stretch(_hubHeaderStatsText.rectTransform, new Vector2(0.06f, 0.08f), new Vector2(0.94f, 0.48f));
-
-            // Bottom-left compact arrow-only 3D model rotation controls
-            var leftBot = CreatePanel("HubLeftBot", _hubPanel.transform, new Vector2(0.08f, 0.04f), new Vector2(0.32f, 0.115f), Palette.UiPanel, true, false);
-            CreateUiButton("TurnLeftBtn", leftBot.transform, "←", new Vector2(0.05f, 0.12f), new Vector2(0.47f, 0.88f), Palette.UiPanelLight, () => FindAnyObjectByType<RedHoodAnimator>()?.RotateHubPreview(-45f), 28f);
-            CreateUiButton("TurnRightBtn", leftBot.transform, "→", new Vector2(0.53f, 0.12f), new Vector2(0.95f, 0.88f), Palette.UiPanelLight, () => FindAnyObjectByType<RedHoodAnimator>()?.RotateHubPreview(45f), 28f);
 
             // Right Expedition Prep & Trophy Panel
             var rightBox = CreatePanel("HubRightPanel", _hubPanel.transform, new Vector2(0.41f, 0.04f), new Vector2(0.98f, 0.96f), Palette.UiPanel, true, false);
@@ -2082,14 +2023,14 @@ namespace RedHoodSurvivor
             _stageHdrText.enableAutoSizing = true;
             _stageHdrText.fontSizeMin = 13f;
             _stageHdrText.fontSizeMax = 19f;
-            Stretch(_stageHdrText.rectTransform, new Vector2(0.03f, 0.925f), new Vector2(0.97f, 0.975f));
+            Stretch(_stageHdrText.rectTransform, new Vector2(0.03f, 0.922f), new Vector2(0.97f, 0.972f));
 
             for (int i = 0; i < 3; i++)
             {
                 StageId stageCopy = (StageId)i;
                 float xMin = 0.03f + i * 0.32f;
                 float xMax = xMin + 0.30f;
-                var cardGo = CreatePanel($"StageCard_{i}", rightBox.transform, new Vector2(xMin, 0.815f), new Vector2(xMax, 0.920f), Palette.UiPanelLight, true, true);
+                var cardGo = CreatePanel($"StageCard_{i}", rightBox.transform, new Vector2(xMin, 0.795f), new Vector2(xMax, 0.914f), Palette.UiPanelLight, true, true);
                 _stageCardBgs[i] = cardGo.GetComponent<UnityEngine.UI.Image>();
                 var btn = cardGo.AddComponent<UnityEngine.UI.Button>();
                 btn.colors = MakeSelectableColors();
@@ -2118,14 +2059,14 @@ namespace RedHoodSurvivor
             _diffHdrText.enableAutoSizing = true;
             _diffHdrText.fontSizeMin = 13f;
             _diffHdrText.fontSizeMax = 19f;
-            Stretch(_diffHdrText.rectTransform, new Vector2(0.03f, 0.755f), new Vector2(0.97f, 0.805f));
+            Stretch(_diffHdrText.rectTransform, new Vector2(0.03f, 0.722f), new Vector2(0.97f, 0.772f));
 
             for (int i = 0; i < 3; i++)
             {
                 DifficultyMode modeCopy = (DifficultyMode)i;
                 float xMin = 0.03f + i * 0.32f;
                 float xMax = xMin + 0.30f;
-                var cardGo = CreatePanel($"DiffCard_{i}", rightBox.transform, new Vector2(xMin, 0.640f), new Vector2(xMax, 0.750f), Palette.UiPanelLight, true, true);
+                var cardGo = CreatePanel($"DiffCard_{i}", rightBox.transform, new Vector2(xMin, 0.595f), new Vector2(xMax, 0.714f), Palette.UiPanelLight, true, true);
                 _diffCardBgs[i] = cardGo.GetComponent<UnityEngine.UI.Image>();
                 var btn = cardGo.AddComponent<UnityEngine.UI.Button>();
                 btn.colors = MakeSelectableColors();
@@ -2149,19 +2090,12 @@ namespace RedHoodSurvivor
                 _diffCardBadges[i] = badge;
             }
 
-            var diffDetailBox = CreatePanel("DiffDetailBox", rightBox.transform, new Vector2(0.03f, 0.530f), new Vector2(0.97f, 0.628f), Palette.UiPanelLight, true, false);
-            _hubDiffDetailText = CreateStyledText("DiffDetailText", diffDetailBox.transform, "", 15f, Palette.UiText, TextAlignmentOptions.Center);
-            _hubDiffDetailText.enableAutoSizing = true;
-            _hubDiffDetailText.fontSizeMin = 11f;
-            _hubDiffDetailText.fontSizeMax = 15f;
-            Stretch(_hubDiffDetailText.rectTransform, new Vector2(0.03f, 0.08f), new Vector2(0.97f, 0.92f));
-
             // Section 3: Career High-Score & Records (3x2 Grid)
             _recHdrText = CreateStyledText("RecHdr", rightBox.transform, L10n.Get("ui.hub.rec_hdr", "歴代ハイスコア・討伐戦績"), 19f, Palette.AccentXP, TextAlignmentOptions.Left);
             _recHdrText.enableAutoSizing = true;
             _recHdrText.fontSizeMin = 13f;
             _recHdrText.fontSizeMax = 19f;
-            Stretch(_recHdrText.rectTransform, new Vector2(0.03f, 0.470f), new Vector2(0.97f, 0.520f));
+            Stretch(_recHdrText.rectTransform, new Vector2(0.03f, 0.518f), new Vector2(0.97f, 0.568f));
 
             string[] recKeys =
             {
@@ -2188,8 +2122,8 @@ namespace RedHoodSurvivor
                 int row = i / 3;
                 float xMin = 0.03f + col * 0.32f;
                 float xMax = xMin + 0.30f;
-                float yMax = 0.462f - row * 0.148f;
-                float yMin = yMax - 0.132f;
+                float yMax = 0.508f - row * 0.162f;
+                float yMin = yMax - 0.144f;
 
                 var statCard = CreatePanel($"RecordCard_{i}", rightBox.transform, new Vector2(xMin, yMin), new Vector2(xMax, yMax), Palette.UiPanelLight, true, false);
                 var cap = CreateStyledText($"RecordCap_{i}", statCard.transform, L10n.Get(recKeys[i], ""), 14.5f, Palette.UiTextMuted, TextAlignmentOptions.Center);
@@ -2208,16 +2142,16 @@ namespace RedHoodSurvivor
                 _recordValueTexts[i] = val;
             }
 
-            // Section 4: Primary Depart CTA + Options Button
+            // Section 4: Primary Depart CTA + Options Button (with Gear Icon)
             _departBtnBg = CreateUiButtonWithLabel(
                 "DepartBtn",
                 rightBox.transform,
-                L10n.Format("ui.hub.depart_normal", "満月の森へ出発！ {0}", "(SPACE)"),
-                new Vector2(0.03f, 0.035f),
-                new Vector2(0.71f, 0.155f),
+                L10n.Format("ui.hub.depart_simple", "出発！ {0}", "(SPACE)"),
+                new Vector2(0.03f, 0.038f),
+                new Vector2(0.71f, 0.162f),
                 Palette.RedHoodPrimary,
                 Palette.UiText,
-                25f,
+                26f,
                 () =>
                 {
                     if (!_isTransitioning) StartCoroutine(TransitionAndStartRun());
@@ -2225,12 +2159,14 @@ namespace RedHoodSurvivor
                 out _departBtnLabel);
             _departBtn = _departBtnBg.GetComponent<UnityEngine.UI.Button>();
 
-            var hubOptBg = CreateUiButtonWithLabel(
+            var hubOptBg = CreateUiButtonWithLeadingIcon(
                 "HubOptionsBtn",
                 rightBox.transform,
+                UiSpriteFactory.GearGlyph(),
+                25f,
                 L10n.Get("ui.hub.options_kb", "オプション設定"),
-                new Vector2(0.73f, 0.035f),
-                new Vector2(0.97f, 0.155f),
+                new Vector2(0.73f, 0.038f),
+                new Vector2(0.97f, 0.162f),
                 Color.Lerp(Palette.UiPanelLight, Palette.AccentMikiri, 0.32f),
                 Palette.UiText,
                 21f,
@@ -2238,12 +2174,10 @@ namespace RedHoodSurvivor
                 out _hubOptionsLabel);
             _hubOptionsBtn = hubOptBg.GetComponent<UnityEngine.UI.Button>();
 
-            // Explicit Gamepad Navigation across Lang, 3 Stages, 3 Modes, Depart, and Options
-            SetExplicitNav(_hubLangBtn, _departBtn, _stageButtons[0], _stageButtons[2], _stageButtons[0]);
-
-            SetExplicitNav(_stageButtons[0], _hubLangBtn, _diffButtons[0], _hubLangBtn, _stageButtons[1]);
-            SetExplicitNav(_stageButtons[1], _hubLangBtn, _diffButtons[1], _stageButtons[0], _stageButtons[2]);
-            SetExplicitNav(_stageButtons[2], _hubLangBtn, _diffButtons[2], _stageButtons[1], _hubLangBtn);
+            // Explicit Gamepad Navigation across 3 Stages, 3 Modes, Depart, and Options
+            SetExplicitNav(_stageButtons[0], _departBtn, _diffButtons[0], _stageButtons[2], _stageButtons[1]);
+            SetExplicitNav(_stageButtons[1], _departBtn, _diffButtons[1], _stageButtons[0], _stageButtons[2]);
+            SetExplicitNav(_stageButtons[2], _hubOptionsBtn, _diffButtons[2], _stageButtons[1], _stageButtons[0]);
 
             SetExplicitNav(_diffButtons[0], _stageButtons[0], _departBtn, _diffButtons[2], _diffButtons[1]);
             SetExplicitNav(_diffButtons[1], _stageButtons[1], _departBtn, _diffButtons[0], _diffButtons[2]);
@@ -2322,6 +2256,59 @@ namespace RedHoodSurvivor
             labelOut.fontSizeMin = 14f;
             labelOut.fontSizeMax = fontSize;
             Stretch(labelOut.rectTransform, new Vector2(0.04f, 0.04f), new Vector2(0.96f, 0.96f));
+            return img;
+        }
+
+        UnityEngine.UI.Image CreateUiButtonWithLeadingIcon(
+            string name,
+            Transform parent,
+            Sprite iconSprite,
+            float iconPx,
+            string label,
+            Vector2 anchorMin,
+            Vector2 anchorMax,
+            Color bgColor,
+            Color textColor,
+            float fontSize,
+            System.Action onClick,
+            out TextMeshProUGUI labelOut)
+        {
+            var panel = CreatePanel(name, parent, anchorMin, anchorMax, bgColor, true, true);
+            var img = panel.GetComponent<UnityEngine.UI.Image>();
+            var btn = panel.AddComponent<UnityEngine.UI.Button>();
+            btn.colors = MakeSelectableColors();
+            btn.onClick.AddListener(() =>
+            {
+                if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.PlayUiClick();
+                onClick?.Invoke();
+            });
+
+            var rowGo = new GameObject(name + "_Row", typeof(RectTransform), typeof(UnityEngine.UI.HorizontalLayoutGroup));
+            rowGo.transform.SetParent(panel.transform, false);
+            Stretch(rowGo.GetComponent<RectTransform>(), new Vector2(0.05f, 0.08f), new Vector2(0.95f, 0.92f));
+            var hlg = rowGo.GetComponent<UnityEngine.UI.HorizontalLayoutGroup>();
+            hlg.childAlignment = TextAnchor.MiddleCenter;
+            hlg.spacing = 9f;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = false;
+
+            var iconGo = new GameObject(name + "_Icon", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.LayoutElement));
+            iconGo.transform.SetParent(rowGo.transform, false);
+            var iconImg = iconGo.GetComponent<UnityEngine.UI.Image>();
+            iconImg.sprite = iconSprite;
+            iconImg.color = textColor;
+            iconImg.preserveAspect = true;
+            iconImg.raycastTarget = false;
+            var iconLe = iconGo.GetComponent<UnityEngine.UI.LayoutElement>();
+            iconLe.minWidth = iconPx;
+            iconLe.minHeight = iconPx;
+            iconLe.preferredWidth = iconPx;
+            iconLe.preferredHeight = iconPx;
+
+            labelOut = CreateStyledText(name + "_Label", rowGo.transform, label, fontSize, textColor, TextAlignmentOptions.Left);
+            labelOut.textWrappingMode = TextWrappingModes.NoWrap;
             return img;
         }
 
